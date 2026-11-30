@@ -313,6 +313,13 @@ peppolSetupSendApproval = Annahme beim Buchen an den Lieferanten senden
 peppolSetupSendApprovalHelp = Nach dem Buchen erhält der Lieferant über Peppol eine Invoice Response „Angenommen“, wenn er sie empfangen kann. Eine Ablehnung wird immer gesendet.
 peppolOutgoingRead = Vom Kunden empfangen
 peppolOutgoingApproved = Vom Kunden angenommen
+peppolOutgoingConditional = Vom Kunden unter Bedingungen angenommen
+peppolOutgoingPaid = Laut Kunde bezahlt (keine Zahlung in Dolibarr)
+peppolOutgoingDbError = Die Rechnungen konnten nicht gelesen werden (Datenbankfehler). Die Liste ist nicht vollständig.
+peppolOutgoingDbErrorAnswers = Die Antworten der Kunden konnten nicht gelesen werden (Datenbankfehler). Eine Rechnung ohne Antwort kann trotzdem eine haben.
+peppolSendLogUnreadable = Das Peppol-Protokoll dieser Rechnung kann gerade nicht gelesen werden (Datenbankfehler). Es wurde nichts gesendet.
+peppolSendAlreadySent = Diese Rechnung wurde bereits über Peppol gesendet (Nachricht %s). Die Nachrichten-ID ist jetzt bei der Rechnung gespeichert; es wurde nichts erneut gesendet.
+peppolSendIdNotStored = Die Rechnung wurde gesendet (Nachricht %s), aber die Nachrichten-ID konnte nicht bei der Rechnung gespeichert werden. Sie wird nicht erneut gesendet; die ID steht im Peppol-Protokoll.
 peppolOutgoingQuery = Rückfrage des Kunden
 peppolOutgoingRejected = Vom Kunden abgelehnt
 # Gutschriften von Lieferanten, seit 2.13.0

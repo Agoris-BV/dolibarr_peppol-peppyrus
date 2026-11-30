@@ -423,6 +423,21 @@ class Peppyrus extends PeppolAP
 			// Don't block the send - the check is informational only
 		}
 
+		// Since 2.16.4: was this invoice already sent, but its message id not stored on the invoice? Then do not send it a
+		// second time (the scheduled job picks up every invoice without message id), but restore the id from the log.
+		if ($object instanceof \Facture && empty($object->array_options['options_peppol_id'])) {
+			$previous = $this->previousSending((int) $object->id);
+			if ($previous === false) {
+				setEventMessage($langs->trans('peppolSendLogUnreadable'), 'errors');
+				return -12;
+			}
+			if ($previous !== '') {
+				$restored = $this->storeMessageId($object, $previous);
+				setEventMessage($langs->trans($restored ? 'peppolSendAlreadySent' : 'peppolSendIdNotStored', $previous), $restored ? 'warnings' : 'errors');
+				return -13;
+			}
+		}
+
 		// Read the XML file content and encode it in base64
 		$xmlContent = file_get_contents($filename);
 		if ($xmlContent === false) {
@@ -460,8 +475,9 @@ class Peppyrus extends PeppolAP
 		// Use centralized response handler
 		$response = $this->handleApiResponse($result, 'sendToAccessPoint');
 
-		// Every sending in the Peppol log, shown on the Peppol tab of the invoice (from the original module, #18)
-		peppolAddLog(
+		// Every sending in the Peppol log, shown on the Peppol tab of the invoice (from the original module, #18). Since
+		// 2.16.4 the outcome is checked: the log is also how a sent invoice without stored message id is recognised.
+		$logged = peppolAddLog(
 			'peppyrus',
 			(int) $object->id,
 			1,
@@ -469,6 +485,9 @@ class Peppyrus extends PeppolAP
 			$response['success'] ? $langs->transnoentitiesnoconv('peppolSendSuccess') : strip_tags((string) $response['error_msg']),
 			(string) json_encode(array('http_code' => $result['http_code'] ?? 0, 'response' => $response['success'] ? $response['data'] : ($result['content'] ?? '')))
 		);
+		if ($logged < 0) {
+			dol_syslog('Peppyrus::sendToAccessPoint invoice ' . ((int) $object->id) . ': the sending could not be stored in the Peppol log (HTTP ' . ((int) ($result['http_code'] ?? 0)) . ')', LOG_ERR);
+		}
 
 		if ($response['success']) {
 			$json = $response['data'];
@@ -482,11 +501,14 @@ class Peppyrus extends PeppolAP
 					$object->fetch_optionals();
 				}
 
-				// Save Peppyrus message ID if extrafield exists
+				// Save Peppyrus message ID if extrafield exists. Since 2.16.4 the outcome is checked: without the id the
+				// scheduled job would send the invoice again.
 				if (array_key_exists('options_peppol_id', $object->array_options)) {
 					dol_syslog("Peppol update extrafields : store the Peppyrus message id on the invoice");
-					$object->array_options['options_peppol_id'] = peppolSanitizeIdentifier($json->id);
-					$object->updateExtraField('peppol_id');
+					if (!$this->storeMessageId($object, peppolSanitizeIdentifier($json->id))) {
+						setEventMessage($langs->trans('peppolSendIdNotStored', peppolSanitizeIdentifier($json->id)), 'errors');
+						return $logged < 0 ? -15 : -14;
+					}
 				} else {
 					dol_syslog("Peppol update extrafields : can't get object->array_options['options_peppol_id'] !");
 				}
@@ -513,6 +535,53 @@ class Peppyrus extends PeppolAP
 			setEventMessage($response['error_msg'], 'errors');
 			return $response['error_code'];
 		}
+	}
+
+	/**
+	 * The message id of the last successful sending of this invoice according to the Peppol log, when no failure was
+	 * reported after it (since 2.16.4). Used to recognise an invoice that was sent, but whose message id could not be
+	 * stored on the invoice.
+	 *
+	 * @param	int	$fid	Invoice
+	 * @return	string|false	Message id, '' when not sent (or the last sending failed), false on a database error
+	 */
+	public function previousSending($fid)
+	{
+		$sql = "SELECT status, fulldata FROM " . MAIN_DB_PREFIX . "peppol WHERE entity IN (" . getEntity('invoice') . ")";
+		$sql .= " AND object_typeid = 1 AND fk_object = " . ((int) $fid) . " AND status IN ('200', 'FAILED')";
+		$sql .= " ORDER BY rowid DESC LIMIT 1";
+		$resql = $this->db->query($sql);
+		if (!$resql) {
+			dol_syslog('Peppyrus::previousSending ' . $this->db->lasterror(), LOG_ERR);
+			return false;
+		}
+		$obj = $this->db->fetch_object($resql);
+		if (!$obj || (string) $obj->status !== '200') {
+			return '';
+		}
+		$data = json_decode((string) $obj->fulldata, true);
+		$id = is_array($data) && isset($data['response']['id']) && is_scalar($data['response']['id']) ? peppolSanitizeIdentifier((string) $data['response']['id']) : '';
+		return $id;
+	}
+
+	/**
+	 * Store the Peppyrus message id on the invoice (extra field peppol_id), since 2.16.4 with one retry and a checked
+	 * outcome
+	 *
+	 * @param	object	$object	Invoice
+	 * @param	string	$id		Message id
+	 * @return	bool	true when stored
+	 */
+	public function storeMessageId($object, $id)
+	{
+		$object->array_options['options_peppol_id'] = $id;
+		for ($try = 1; $try <= 2; $try++) {
+			if ($object->updateExtraField('peppol_id') >= 0) {
+				return true;
+			}
+		}
+		dol_syslog('Peppyrus::storeMessageId invoice ' . ((int) $object->id) . ': message id ' . $id . ' could not be stored on the invoice: ' . (string) ($object->error ?? ''), LOG_ERR);
+		return false;
 	}
 
 	/**

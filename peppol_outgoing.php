@@ -85,6 +85,12 @@ $sql .= " WHERE f.entity IN (" . getEntity('invoice') . ") AND fe.peppol_id IS N
 $sql .= " AND f.datef >= '" . $db->idate($since) . "'";
 $sql .= " ORDER BY f.datef DESC, f.rowid DESC LIMIT 1000";
 $resql = $db->query($sql);
+// Since 2.16.4: a failed query is not "no invoices"
+$dbFout = '';
+if (!$resql) {
+	dol_syslog('peppol_outgoing: invoices could not be read: ' . $db->lasterror(), LOG_ERR);
+	$dbFout = $langs->trans('peppolOutgoingDbError');
+}
 while ($resql && ($obj = $db->fetch_object($resql))) {
 	$facturen[] = $obj;
 }
@@ -120,6 +126,11 @@ if (!empty($facturen)) {
 	$sql = "SELECT fk_object, status, message FROM " . MAIN_DB_PREFIX . "peppol WHERE object_typeid = 1 AND status LIKE 'IR:%'";
 	$sql .= " AND entity IN (" . getEntity('invoice') . ") AND fk_object IN (" . $db->sanitize(implode(',', $ids)) . ") ORDER BY rowid ASC";
 	$resql = $db->query($sql);
+	// Since 2.16.4: a failed query is not "no answer of the customer"
+	if (!$resql) {
+		dol_syslog('peppol_outgoing: answers could not be read: ' . $db->lasterror(), LOG_ERR);
+		$dbFout = $langs->trans('peppolOutgoingDbErrorAnswers');
+	}
 	while ($resql && ($obj = $db->fetch_object($resql))) {
 		$niveau = peppolResponseLevel(substr((string) $obj->status, 3));
 		if ($niveau !== '') {
@@ -145,6 +156,9 @@ print load_fiche_titre($title, '', 'peppol@peppolpeppyrus');
 print '<div class="opacitymedium marginbottomonly">' . $langs->trans('peppolOutgoingIntro') . '</div>';
 if ($fout !== '') {
 	print '<div class="warning">' . dol_escape_htmltag($fout) . '</div>';
+}
+if ($dbFout !== '') {
+	print '<div class="error">' . dol_escape_htmltag($dbFout) . '</div>';
 }
 
 // Filter
@@ -179,6 +193,9 @@ $drie = '<span class="fas fa-check-double"></span><span class="fas fa-check" sty
 $antwoordTeken = array(
 	'read' => array($drie, '#2d7dd2', 'peppolOutgoingRead'),
 	'approved' => array($drie, '#25a580', 'peppolOutgoingApproved'),
+	// Since 2.16.4 apart from "approved": with conditions, and paid according to the customer (no payment in Dolibarr)
+	'conditional' => array($drie, '#8a9a2a', 'peppolOutgoingConditional'),
+	'paid' => array('<span class="fas fa-coins"></span>', '#25a580', 'peppolOutgoingPaid'),
 	'query' => array('<span class="fas fa-question-circle"></span>', '#d68a00', 'peppolOutgoingQuery'),
 	'rejected' => array('<span class="fas fa-times-circle"></span>', '#c0392b', 'peppolOutgoingRejected'),
 );
@@ -201,7 +218,7 @@ foreach ($regels as $r) {
 	}
 	print '</tr>';
 }
-if (empty($regels)) {
+if (empty($regels) && $dbFout === '') {
 	print '<tr class="oddeven"><td colspan="5"><span class="opacitymedium">' . $langs->trans('peppolOutgoingNone') . '</span></td></tr>';
 }
 print '</table></div>';

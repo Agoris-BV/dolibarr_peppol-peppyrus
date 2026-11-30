@@ -151,4 +151,61 @@ class ApPeppyrusTest extends TestCase
 		$this->assertMatchesRegularExpression('/\$res = \$pi->validate\(\$user\);\s*dol_syslog\([^;]*;\s*if \(\$res <= 0\) \{[^}]*continue;/s', $code);
 		$this->assertMatchesRegularExpression('/Peppolimport::STATUS_DRAFT && \$pi->validate\(\$user\) <= 0\) \{[^}]*continue;/s', $code);
 	}
+
+	/**
+	 * Since 2.16.4: an invoice that was sent, but whose message id could not be stored, is recognised from the Peppol log
+	 * (so the scheduled job does not send it twice). A later FAILED line allows a new sending; a database error is not
+	 * "not sent".
+	 *
+	 * @return void
+	 */
+	public function testPreviousSending()
+	{
+		$ap = new ApPeppyrusTestSleutel(new PeppolTestFakeDb('', array((object) array('status' => '200', 'fulldata' => '{"http_code":200,"response":{"id":"0b8e-41c2"}}'))));
+		$this->assertSame('0b8e-41c2', $ap->previousSending(7));
+		$ap = new ApPeppyrusTestSleutel(new PeppolTestFakeDb('', array((object) array('status' => 'FAILED', 'fulldata' => '{"folder":"FAILED"}'))));
+		$this->assertSame('', $ap->previousSending(7), 'last sending failed: may be sent again');
+		$ap = new ApPeppyrusTestSleutel(new PeppolTestFakeDb());
+		$this->assertSame('', $ap->previousSending(7), 'never sent');
+		$ap = new ApPeppyrusTestSleutel(new PeppolTestFakeDb('peppol WHERE'));
+		$this->assertFalse($ap->previousSending(7), 'database error: not "not sent"');
+	}
+
+	/**
+	 * Since 2.16.4: the message id on the invoice is stored with one retry, and a failure is reported (false)
+	 *
+	 * @return void
+	 */
+	public function testStoreMessageId()
+	{
+		$ap = new ApPeppyrusTestSleutel(new PeppolTestFakeDb());
+		$invoice = new class () {
+			/** @var int */
+			public $id = 7;
+			/** @var array<string,mixed> */
+			public $array_options = array();
+			/** @var string */
+			public $error = '';
+			/** @var int[] */
+			public $answers = array(-1, 1);
+			/** @var int */
+			public $calls = 0;
+			/**
+			 * @param string $key Extra field
+			 * @return int
+			 */
+			public function updateExtraField($key)
+			{
+				$this->calls++;
+				return (int) array_shift($this->answers);
+			}
+		};
+		$this->assertTrue($ap->storeMessageId($invoice, 'abc'), 'the retry works');
+		$this->assertSame(2, $invoice->calls);
+		$this->assertSame('abc', $invoice->array_options['options_peppol_id']);
+		$invoice->answers = array(-1, -1);
+		$invoice->calls = 0;
+		$this->assertFalse($ap->storeMessageId($invoice, 'abc'), 'both fail: reported');
+		$this->assertSame(2, $invoice->calls);
+	}
 }

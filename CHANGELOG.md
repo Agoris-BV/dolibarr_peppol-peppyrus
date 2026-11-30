@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.16.4
+
+Found in an external review of 2.16.3:
+
+- **Outgoing list: the answers of customers in more detail.** AP (accepted), CA (accepted with conditions) and PD (paid) were all shown as "Accepted by the customer". Now they are shown apart. PD reads "Paid according to the customer (no payment in Dolibarr)", because it is only what the customer reports. Test `testResponseLevelAndParticipant`.
+- **Sending: no second sending when the message id could not be stored.** After a successful sending the module stores the message id of Peppyrus on the invoice. The outcome of that was not checked. Without the id, the scheduled job would send the invoice again. Now:
+  - the id is stored with one retry, and a failure is reported;
+  - the outcome of the line in the Peppol log is checked as well;
+  - before every sending the module looks in the Peppol log. Was the invoice already sent successfully, with no failure reported after that? Then it is not sent again, and the message id is restored on the invoice (`previousSending()`). When the log cannot be read, nothing is sent.
+  - Tests `testPreviousSending` and `testStoreMessageId`.
+- **Outgoing list: a database error is shown.** When the invoices or the answers of customers could not be read, the list looked empty or showed no answer. Now an error says so.
+
+**After updating:** flush memcached and restart PHP. The module does not need to be deactivated.
+
 ## 2.16.3
 
 - **Invoice Responses of customers: a failed confirmation is no longer reported as done.** After storing the response, the module confirms it at Peppyrus. The outcome of that request was not checked, so the fetch counted it as processed when the confirmation failed. Now `processInvoiceResponse()` returns -6 and the fetch counts it as failed. The next fetch finds the stored response and only confirms it again, without storing it twice. Extended test `testInvoiceResponseNotStoredNotConfirmed`.
