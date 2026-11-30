@@ -126,6 +126,14 @@ class ApPeppyrusTest extends TestCase
 			$ap->answers['GET'] = array('http_code' => 200, 'content' => (string) json_encode(array('fileContent' => base64_encode($xml))));
 			$this->assertSame(1, $ap->processInvoiceResponse((object) array('id' => 'msg-1', 'sender' => '0106:12345678')));
 			$this->assertSame(array('GET', 'PATCH'), array_column($ap->requests, 0));
+
+			// Since 2.16.3: stored, but the confirmation fails: not reported as done
+			$db = new PeppolTestFakeDb();
+			$ap = new ApPeppyrusTestAp($db);
+			$ap->answers['GET'] = array('http_code' => 200, 'content' => (string) json_encode(array('fileContent' => base64_encode($xml))));
+			$ap->answers['PATCH'] = array('http_code' => 500, 'content' => '{"message":"Server error"}');
+			$this->assertSame(-6, $ap->processInvoiceResponse((object) array('id' => 'msg-1', 'sender' => '0106:12345678')));
+			$this->assertSame(array('GET', 'PATCH'), array_column($ap->requests, 0));
 		} finally {
 			$db = $oldDb;
 		}

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.16.3
+
+- **Invoice Responses of customers: a failed confirmation is no longer reported as done.** After storing the response, the module confirms it at Peppyrus. The outcome of that request was not checked, so the fetch counted it as processed when the confirmation failed. Now `processInvoiceResponse()` returns -6 and the fetch counts it as failed. The next fetch finds the stored response and only confirms it again, without storing it twice. Extended test `testInvoiceResponseNotStoredNotConfirmed`.
+- No change, for clarity:
+  - An Invoice Response is recorded in the Peppol log, plus an agenda event for RE and UQ. It never changes the invoice itself. A response with code PD (paid) does not book a payment, and AP (approved) is not a payment either: a payment is booked from the bank statement.
+  - The delivery report of a sent invoice (`getMessageReport()`) is shown on the Peppol tab of the invoice. An invoice that Peppyrus could not deliver (folder FAILED) is picked up automatically by the daily scheduled job `PeppolFailedCheck`, with a log line and an agenda event.
+
+**After updating:** flush memcached and restart PHP. The module does not need to be deactivated.
+
 ## 2.16.2
 
 Found in a review of 2.16.1:
