@@ -1468,15 +1468,17 @@ function peppolSupportsInvoiceResponse($lookup)
 
 /**
  * What an answer of the customer (Invoice Response) means for the Outgoing list, since 2.13.0:
- * "read" received or in process (AB, IP), "approved" accepted or paid (AP, CA, PD), "query" the customer has a
- * question (UQ), "rejected" rejected (RE).
+ * "read" received or in process (AB, IP), "approved" accepted (AP), "query" the customer has a question (UQ),
+ * "rejected" rejected (RE). Since 2.16.4 apart: "conditional" accepted with conditions (CA) and "paid" the customer
+ * says it is paid (PD). Before, both were shown as "approved". PD is only what the customer reports, not a payment
+ * in Dolibarr.
  *
  * @param	string	$code	Status (UNCL4343)
- * @return	string	read, approved, query, rejected or ''
+ * @return	string	read, approved, conditional, paid, query, rejected or ''
  */
 function peppolResponseLevel($code)
 {
-	$map = array('AB' => 'read', 'IP' => 'read', 'AP' => 'approved', 'CA' => 'approved', 'PD' => 'approved', 'UQ' => 'query', 'RE' => 'rejected');
+	$map = array('AB' => 'read', 'IP' => 'read', 'AP' => 'approved', 'CA' => 'conditional', 'PD' => 'paid', 'UQ' => 'query', 'RE' => 'rejected');
 	return $map[strtoupper((string) $code)] ?? '';
 }
 

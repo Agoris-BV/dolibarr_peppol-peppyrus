@@ -339,7 +339,10 @@ class PeppolLibTest extends TestCase
 	{
 		$this->assertSame('read', peppolResponseLevel('AB'));
 		$this->assertSame('read', peppolResponseLevel('ip'));
-		$this->assertSame('approved', peppolResponseLevel('PD'));
+		// Since 2.16.4: AP, CA and PD apart (PD is a payment status reported by the customer, CA has conditions)
+		$this->assertSame('approved', peppolResponseLevel('AP'));
+		$this->assertSame('conditional', peppolResponseLevel('CA'));
+		$this->assertSame('paid', peppolResponseLevel('PD'));
 		$this->assertSame('query', peppolResponseLevel('UQ'));
 		$this->assertSame('rejected', peppolResponseLevel('RE'));
 		$this->assertSame('', peppolResponseLevel('XX'));
