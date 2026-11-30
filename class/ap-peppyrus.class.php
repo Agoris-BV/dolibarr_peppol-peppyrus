@@ -651,6 +651,12 @@ class Peppyrus extends PeppolAP
 			}
 			$pi = new Peppolimport($db);
 			$res = $pi->fetch(0, null, (string) $entry->id);
+			if ($res < 0) {
+				// Since 2.16.1: database error, not "unknown": skip, so the document is not imported twice (it stays unconfirmed)
+				dol_syslog('Peppyrus::getSupplierInvoicesList could not check whether the document is known: ' . $pi->error, LOG_ERR);
+				$this->fetchStats['failed']++;
+				continue;
+			}
 			if ($res > 0) {
 				// Known, but still unconfirmed at the access point: the earlier download or confirmation failed, try again
 				dol_syslog("Peppyrus::getSupplierInvoicesList document known but not confirmed, retry download");
@@ -719,7 +725,12 @@ class Peppyrus extends PeppolAP
 		$sql = "SELECT rowid FROM " . MAIN_DB_PREFIX . "peppol WHERE entity IN (" . getEntity('invoice') . ") AND status LIKE 'IR:%'";
 		$sql .= " AND fulldata LIKE '%\"messageId\":\"" . $this->db->escape($this->db->escapeforlike($id)) . "\"%'"; // @phan-suppress-current-line SqlInjectionUnquotedEscape -- inside the quotes of LIKE, the id is already sanitized
 		$resql = $this->db->query($sql);
-		$known = ($resql && $this->db->num_rows($resql) > 0);
+		if (!$resql) {
+			// Since 2.16.1: database error, not "not processed yet": stop without confirming, the response comes again
+			dol_syslog('Peppyrus::processInvoiceResponse ' . $this->db->lasterror(), LOG_ERR);
+			return -4;
+		}
+		$known = $this->db->num_rows($resql) > 0;
 
 		if (!$known) {
 			$result = peppolApiRequest($this->getApiUrl() . 'message/' . rawurlencode($id), 'GET', '', $headers);
@@ -743,7 +754,12 @@ class Peppyrus extends PeppolAP
 				$sql .= " LEFT JOIN " . MAIN_DB_PREFIX . "societe_extrafields AS se ON se.fk_object = f.fk_soc";
 				$sql .= " WHERE f.entity IN (" . getEntity('invoice') . ") AND f.ref = '" . $this->db->escape($ir['invoiceId']) . "'";
 				$resql = $this->db->query($sql);
-				while ($resql && ($obj = $this->db->fetch_object($resql))) {
+				if (!$resql) {
+					// Since 2.16.1: database error, not "no invoice": do not store it as unmatched and do not confirm
+					dol_syslog('Peppyrus::processInvoiceResponse ' . $this->db->lasterror(), LOG_ERR);
+					return -4;
+				}
+				while ($obj = $this->db->fetch_object($resql)) {
 					if (peppolSameParticipant((string) $obj->peppol_id, $sender)) {
 						$fid = (int) $obj->rowid;
 						$socid = (int) $obj->fk_soc;

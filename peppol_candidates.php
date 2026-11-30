@@ -135,6 +135,7 @@ if (in_array($action, array('link', 'ignore', 'restore')) && is_array($toselect)
 		}
 	}
 	$allowed = array();
+	$dbError = false;
 	if (count($ids)) {
 		$sql = "SELECT c.rowid, c.fk_soc FROM " . MAIN_DB_PREFIX . "peppol_candidate as c";
 		$sql .= " INNER JOIN " . MAIN_DB_PREFIX . "societe as s ON s.rowid = c.fk_soc";
@@ -147,6 +148,10 @@ if (in_array($action, array('link', 'ignore', 'restore')) && is_array($toselect)
 			while ($obj = $db->fetch_object($resql)) {
 				$allowed[(int) $obj->rowid] = (int) $obj->fk_soc;
 			}
+		} else {
+			// Since 2.16.1: a failed query is not "no candidates" (that would report 0 done as a success)
+			dol_syslog('peppol_candidates: ' . $db->lasterror(), LOG_ERR);
+			$dbError = true;
 		}
 	}
 
@@ -154,7 +159,11 @@ if (in_array($action, array('link', 'ignore', 'restore')) && is_array($toselect)
 	$nbskip = 0;
 	$nberr = 0;
 	$linkedsoc = array();
-	$db->begin();
+	// Since 2.16.1 the outcome of begin, commit and rollback is checked
+	if ($dbError || $db->begin() <= 0) {
+		$nberr++;
+		$allowed = array();
+	}
 	foreach ($allowed as $candidateid => $socid) {
 		if ($action == 'link') {
 			if (isset($linkedsoc[$socid])) {
@@ -176,11 +185,18 @@ if (in_array($action, array('link', 'ignore', 'restore')) && is_array($toselect)
 			$nberr++;
 		}
 	}
+	if ($nberr === 0 && $db->commit() <= 0) {
+		dol_syslog('peppol_candidates: commit failed: ' . $db->lasterror(), LOG_ERR);
+		$nberr++;
+	}
 	if ($nberr > 0) {
-		$db->rollback();
+		if (!$db->rollback()) {
+			// Rollback failed: close the connection so MySQL discards the open transaction (a next BEGIN would commit it)
+			dol_syslog('peppol_candidates: rollback failed; connection closed', LOG_ERR);
+			$db->close();
+		}
 		setEventMessages($langs->trans('peppolCandidateActionError'), null, 'errors');
 	} else {
-		$db->commit();
 		// Since 2.14.0: after the commit an agenda event on each third party; with very many at once one summary event
 		if ($action == 'link' && count($linkedsoc) > 0) {
 			if (count($linkedsoc) > 200) {

@@ -520,6 +520,7 @@ peppolOutgoingQuery = Question of the customer
 peppolOutgoingRejected = Rejected by the customer
 # Credit notes of suppliers, since 2.13.0
 peppolBookCreditNoSource = This credit note is for invoice %s, which is not booked for this supplier. Book that invoice first.
+peppolBookDbError = The database could not be read or updated; nothing has been booked. Try again, or ask the administrator to check the log.
 peppolBookCreditNoReference = This credit note does not say which invoice it corrects. Book it by hand as a credit note of the supplier invoice.
 # Plan at Peppyrus, since 2.13.0
 peppolLicenseReceived = Received this month

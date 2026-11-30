@@ -479,6 +479,7 @@ peppolOutgoingQuery = Question du client
 peppolOutgoingRejected = Refusée par le client
 # Avoirs des fournisseurs, depuis 2.13.0
 peppolBookCreditNoSource = Cet avoir concerne la facture %s, qui n'est pas comptabilisée pour ce fournisseur. Comptabilisez d'abord cette facture.
+peppolBookDbError = La base de données n'a pas pu être lue ou mise à jour ; rien n'a été comptabilisé. Réessayez ou demandez à l'administrateur de consulter le journal.
 peppolBookCreditNoReference = Cet avoir n'indique pas la facture qu'il corrige. Saisissez-le à la main comme avoir de la facture fournisseur.
 # Abonnement Peppyrus, depuis 2.13.0
 peppolLicenseReceived = Reçus ce mois-ci

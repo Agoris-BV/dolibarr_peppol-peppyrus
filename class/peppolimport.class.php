@@ -334,7 +334,11 @@ class Peppolimport extends \CommonObject
 
 		$object = new self($this->db);
 
-		$this->db->begin();
+		// Since 2.16.1 the outcome of begin, commit and rollback is checked
+		if ($this->db->begin() <= 0) {
+			$this->error = $this->db->lasterror();
+			return -1;
+		}
 
 		// Load source object
 		$result = $object->fetchCommon($fromid);
@@ -398,13 +402,19 @@ class Peppolimport extends \CommonObject
 		unset($object->context['createfromclone']);
 
 		// End
-		if (!$error) {
-			$this->db->commit();
+		if (!$error && $this->db->commit() > 0) {
 			return $object;
-		} else {
-			$this->db->rollback();
-			return -1;
 		}
+		if (!$error) {
+			$this->error = $this->db->lasterror();
+			dol_syslog(__METHOD__ . ' commit failed: ' . $this->error, LOG_ERR);
+		}
+		if (!$this->db->rollback()) {
+			// Rollback failed: close the connection so MySQL discards the open transaction (a next BEGIN would commit it)
+			dol_syslog(__METHOD__ . ' rollback failed; connection closed', LOG_ERR);
+			$this->db->close();
+		}
+		return -1;
 	}
 
 	/**
@@ -428,12 +438,17 @@ class Peppolimport extends \CommonObject
 			$sql .= " AND t.peppolid='" . $this->db->escape($peppolid) . "'";
 
 			$resql = $this->db->query($sql);
-			if ($resql) {
-				$obj = $this->db->fetch_object($resql);
-				if (isset($obj->rowid)) {
-					$id = $obj->rowid;
-				}
+			if (!$resql) {
+				// Since 2.16.1: a failed query is not "not found" (the fetch would then import the document a second time)
+				$this->error = $this->db->lasterror();
+				dol_syslog(__METHOD__ . ' ' . $this->error, LOG_ERR);
+				return -1;
 			}
+			$obj = $this->db->fetch_object($resql);
+			if (!isset($obj->rowid)) {
+				return 0;
+			}
+			$id = $obj->rowid;
 		}
 
 		$result = $this->fetchCommon($id, $ref);
@@ -645,7 +660,11 @@ class Peppolimport extends \CommonObject
 
 		$now = dol_now();
 
-		$this->db->begin();
+		// Since 2.16.1 the outcome of begin, commit and rollback is checked
+		if ($this->db->begin() <= 0) {
+			$this->error = $this->db->lasterror();
+			return -1;
+		}
 
 		// Define new ref
 		if (preg_match('/^[\(]?PROV/i', $this->ref) || empty($this->ref)) { // empty should not happened, but when it occurs, the test save life
@@ -733,13 +752,19 @@ class Peppolimport extends \CommonObject
 			$this->status = self::STATUS_VALIDATED;
 		}
 
-		if (!$error) {
-			$this->db->commit();
+		if (!$error && $this->db->commit() > 0) {
 			return 1;
-		} else {
-			$this->db->rollback();
-			return -1;
 		}
+		if (!$error) {
+			$this->error = $this->db->lasterror();
+			dol_syslog(__METHOD__ . ' commit failed: ' . $this->error, LOG_ERR);
+		}
+		if (!$this->db->rollback()) {
+			// Rollback failed: close the connection so MySQL discards the open transaction (a next BEGIN would commit it)
+			dol_syslog(__METHOD__ . ' rollback failed; connection closed', LOG_ERR);
+			$this->db->close();
+		}
+		return -1;
 	}
 
 

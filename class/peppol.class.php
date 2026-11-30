@@ -12,6 +12,8 @@
 namespace custom\peppolpeppyrus;
 
 dol_include_once('/peppolpeppyrus/lib/peppol.lib.php');
+// Since 2.16.1: dol_is_file() and dol_delete_file(); main.inc.php does not always load files.lib.php
+require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
 dol_include_once('/peppolpeppyrus/lib/backports.lib.php');
 dol_include_once('/peppolpeppyrus/core/modules/modPeppolpeppyrus.class.php');
 dol_include_once('/peppolpeppyrus/class/peppolvatexemption.class.php');

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.16.1
+
+- **A failed database query no longer counts as "not found".** Found while applying the checks of dolibarr-module to this module:
+  - Booking a received invoice: when the check "is this invoice already booked?" failed, a second supplier invoice was created. Now booking stops with a message.
+  - Fetching from the access point: when the check "is this document already imported?" failed, the document was imported a second time. Now it is skipped and stays unconfirmed, so it comes again on the next fetch.
+  - Invoice Responses of customers: when the database could not be read, a response was stored a second time, or stored as "no invoice found" and confirmed (so it disappeared from the access point without being linked). Now nothing is stored or confirmed, and the response comes again.
+  - Peppol candidates: a failed query no longer reports "0 done" as a success.
+- **Transactions checked.** The outcome of `begin()`, `commit()` and `rollback()` is checked when booking an invoice, in `Peppolimport::createFromClone()` and `validate()`, and in the bulk actions of the Peppol candidates. A failed commit rolls back and gives an error instead of a success message. A failed rollback is logged and closes the database connection: MySQL then discards the open transaction (a next `BEGIN` would otherwise commit it silently). These are the rules `transactie` and `rollback` of the security check of dolibarr-module, which this module now passes again.
+- `class/peppol.class.php` loads `core/lib/files.lib.php` itself (rule `files-lib`): it uses `dol_is_file()` and `dol_delete_file()`.
+- New message `peppolBookDbError` (en, nl, nl_BE, de, fr).
+- Checks on the same tool versions as dolibarr-module: PHPStan 2.3.7, Phan 6.0.11, sqlfluff 4.5.0, ShellCheck 0.11.0.1, gitleaks 8.30.1, actionlint 1.7.12. sqlfluff 4.5.0 found two commented-out lines in `sql/llx_peppol_peppolimport.key.sql` written as `--ALTER`: MySQL only reads `--` as a comment when a space follows. Dolibarr skips these lines itself when installing, so nothing went wrong; they are `-- ALTER` now.
+- Tests with a stand-in database: `testFindInvoiceDatabaseError`, `testFetchByPeppolIdDatabaseError`, `testInvoiceResponseDatabaseError`. Each fails on 2.16.0.
+
+**After updating:** flush memcached and restart PHP. The module does not need to be deactivated.
+
 ## 2.16.0
 
 - **Invoices that never go through Peppol: general settings** instead of the rule of 2.15.0, which knew the templates and funding streams of one Dutch home care module. Now for every user and country:
