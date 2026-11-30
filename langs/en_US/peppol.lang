@@ -199,6 +199,7 @@ peppolSendSuccess = Document successfully sent to Peppol network
 peppolSendLogUnreadable = The Peppol log of this invoice cannot be read right now (database error). Nothing was sent.
 peppolSendAlreadySent = This invoice was already sent through Peppol (message %s). The message id is now stored on the invoice; nothing was sent again.
 peppolSendIdNotStored = The invoice was sent (message %s), but the message id could not be stored on the invoice. It will not be sent again; the id is in the Peppol log.
+peppolSendBusy = This invoice is being sent through Peppol right now, or checking that failed. Nothing was sent; try again in a minute.
 peppolSendError = Error sending document
 peppolSendErrorNoMessageId = Server did not return a message ID
 peppolSendValidationError = Document validation error

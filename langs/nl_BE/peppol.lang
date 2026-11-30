@@ -462,6 +462,7 @@ peppolOutgoingDbErrorAnswers = De reacties van klanten konden niet worden geleze
 peppolSendLogUnreadable = Het Peppol-logboek van deze factuur is nu niet te lezen (databasefout). Er is niets verstuurd.
 peppolSendAlreadySent = Deze factuur is al via Peppol verstuurd (bericht %s). Het berichtnummer is nu bij de factuur vastgelegd; er is niets opnieuw verstuurd.
 peppolSendIdNotStored = De factuur is verstuurd (bericht %s), maar het berichtnummer kon niet bij de factuur worden vastgelegd. Er wordt niet opnieuw verstuurd; het nummer staat in het Peppol-logboek.
+peppolSendBusy = Deze factuur wordt op dit moment al via Peppol verstuurd, of de controle daarop mislukte. Er is niets verstuurd; probeer het over een minuut opnieuw.
 peppolOutgoingQuery = Vraag van de klant
 peppolOutgoingRejected = Geweigerd door de klant
 # Creditnota's van leveranciers, sinds 2.13.0

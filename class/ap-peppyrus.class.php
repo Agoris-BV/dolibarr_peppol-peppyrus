@@ -369,6 +369,38 @@ class Peppyrus extends PeppolAP
 	 */
 	public function sendToAccessPoint($filename, $object)
 	{
+		global $langs;
+		// Since 2.16.5: one sending per invoice at a time (the scheduled job and a user, or a double click). Without the
+		// lock both could find "not sent yet" and both send. MySQL and MariaDB only (GET_LOCK); production runs MySQL.
+		$lock = '';
+		if ($object instanceof \Facture && in_array((string) $this->db->type, array('mysql', 'mysqli'), true)) {
+			$lock = 'peppol_send_' . ((int) $object->entity) . '_' . ((int) $object->id);
+			$res = $this->db->query("SELECT GET_LOCK('" . $this->db->escape($lock) . "', 0) AS l");
+			$obj = $res ? $this->db->fetch_object($res) : null;
+			if (!$obj || (int) $obj->l !== 1) {
+				dol_syslog('Peppyrus::sendToAccessPoint invoice ' . ((int) $object->id) . ' is already being sent, or the lock failed', LOG_WARNING);
+				setEventMessage($langs->trans('peppolSendBusy'), 'errors');
+				return -16;
+			}
+		}
+		try {
+			return $this->sendToAccessPointLocked($filename, $object);
+		} finally {
+			if ($lock !== '') {
+				$this->db->query("SELECT RELEASE_LOCK('" . $this->db->escape($lock) . "')");
+			}
+		}
+	}
+
+	/**
+	 * The sending itself, inside the lock of sendToAccessPoint() (since 2.16.5)
+	 *
+	 * @param	string	$filename	Peppol file
+	 * @param	object	$object		Invoice
+	 * @return	int	Result: <= 0 error, > 0 sent
+	 */
+	private function sendToAccessPointLocked($filename, $object)
+	{
 		global $langs, $user;
 
 		$ret = 0;
@@ -425,6 +457,14 @@ class Peppyrus extends PeppolAP
 
 		// Since 2.16.4: was this invoice already sent, but its message id not stored on the invoice? Then do not send it a
 		// second time (the scheduled job picks up every invoice without message id), but restore the id from the log.
+		// Since 2.16.5 read again inside the lock: another request may have stored the message id in the meantime
+		if ($object instanceof \Facture) {
+			$object->fetch_optionals();
+			if (!empty($object->array_options['options_peppol_id'])) {
+				setEventMessage($langs->trans('peppolSendAlreadySent', dol_escape_htmltag((string) $object->array_options['options_peppol_id'])), 'warnings');
+				return -13;
+			}
+		}
 		if ($object instanceof \Facture && empty($object->array_options['options_peppol_id'])) {
 			$previous = $this->previousSending((int) $object->id);
 			if ($previous === false) {
@@ -541,6 +581,10 @@ class Peppyrus extends PeppolAP
 	 * The message id of the last successful sending of this invoice according to the Peppol log, when no failure was
 	 * reported after it (since 2.16.4). Used to recognise an invoice that was sent, but whose message id could not be
 	 * stored on the invoice.
+	 *
+	 * Only HTTP 200 (accepted by Peppyrus) and FAILED (Peppyrus could not deliver it) count. A later attempt that got an
+	 * HTTP error (400, 500) does not undo an earlier accepted sending: that message exists at Peppyrus and goes to the
+	 * customer. Counting it as "not sent" would send the invoice a second time.
 	 *
 	 * @param	int	$fid	Invoice
 	 * @return	string|false	Message id, '' when not sent (or the last sending failed), false on a database error
