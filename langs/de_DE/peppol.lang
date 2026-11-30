@@ -320,6 +320,7 @@ peppolOutgoingDbErrorAnswers = Die Antworten der Kunden konnten nicht gelesen we
 peppolSendLogUnreadable = Das Peppol-Protokoll dieser Rechnung kann gerade nicht gelesen werden (Datenbankfehler). Es wurde nichts gesendet.
 peppolSendAlreadySent = Diese Rechnung wurde bereits über Peppol gesendet (Nachricht %s). Die Nachrichten-ID ist jetzt bei der Rechnung gespeichert; es wurde nichts erneut gesendet.
 peppolSendIdNotStored = Die Rechnung wurde gesendet (Nachricht %s), aber die Nachrichten-ID konnte nicht bei der Rechnung gespeichert werden. Sie wird nicht erneut gesendet; die ID steht im Peppol-Protokoll.
+peppolSendBusy = Diese Rechnung wird gerade über Peppol gesendet, oder die Prüfung ist fehlgeschlagen. Es wurde nichts gesendet; versuchen Sie es in einer Minute erneut.
 peppolOutgoingQuery = Rückfrage des Kunden
 peppolOutgoingRejected = Vom Kunden abgelehnt
 # Gutschriften von Lieferanten, seit 2.13.0

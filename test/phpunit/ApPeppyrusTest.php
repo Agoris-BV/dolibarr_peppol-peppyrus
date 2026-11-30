@@ -208,4 +208,38 @@ class ApPeppyrusTest extends TestCase
 		$this->assertFalse($ap->storeMessageId($invoice, 'abc'), 'both fail: reported');
 		$this->assertSame(2, $invoice->calls);
 	}
+
+	/**
+	 * Since 2.16.5: one sending per invoice at a time. When the lock is taken (another request is sending it), nothing is
+	 * sent: no request to the access point.
+	 *
+	 * @return void
+	 */
+	public function testSendingLocked()
+	{
+		require_once DOL_DOCUMENT_ROOT.'/compta/facture/class/facture.class.php';
+		$db = new PeppolTestFakeDb('', array((object) array('l' => 0)));
+		$ap = new ApPeppyrusTestAp($db);
+		$invoice = $this->createMock(Facture::class);
+		$invoice->id = 7;
+		$invoice->entity = 1;
+		$this->assertSame(-16, $ap->sendToAccessPoint('/tmp/none.xml', $invoice));
+		$this->assertSame(array(), $ap->requests, 'nothing sent');
+		$this->assertStringContainsString('GET_LOCK', $db->log[0]);
+	}
+
+	/**
+	 * Since 2.16.4/2.16.5: only HTTP 200 and FAILED decide whether an invoice was sent. A later attempt with an HTTP error
+	 * (400, 500) does not undo an accepted sending, so it is not counted (it would send the invoice twice).
+	 *
+	 * @return void
+	 */
+	public function testPreviousSendingStatuses()
+	{
+		$db = new PeppolTestFakeDb();
+		$ap = new ApPeppyrusTestSleutel($db);
+		$ap->previousSending(7);
+		$this->assertStringContainsString("status IN ('200', 'FAILED')", $db->log[0]);
+		$this->assertStringContainsString('ORDER BY rowid DESC LIMIT 1', $db->log[0]);
+	}
 }

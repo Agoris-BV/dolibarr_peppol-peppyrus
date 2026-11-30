@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.16.5
+
+Found in an independent review of 2.16.4:
+
+- **One sending per invoice at a time.** Checking for an earlier sending, the POST to Peppyrus and storing the outcome were not protected against two requests at the same time, for example the scheduled job and a user, or a double click. Both could find "not sent yet" and both send. Now `sendToAccessPoint()` takes a lock per invoice (`GET_LOCK`, MySQL and MariaDB). Inside the lock the message id is read again from the database. A second request gets "already being sent" and sends nothing. Test `testSendingLocked`.
+- **No change, made explicit:** `previousSending()` only counts HTTP 200 (accepted) and FAILED (not delivered). A later attempt with an HTTP error (400, 500) does not undo an earlier accepted sending; counting it would send the invoice twice. Test `testPreviousSendingStatuses`.
+- **Remaining risk:** if the sending is accepted, but both the Peppol log line and the message id on the invoice cannot be stored, nothing in Dolibarr records the sending. The message id is then only in the error log of Dolibarr (`LOG_ERR`) and in the message to the user. An idempotency key at Peppyrus would close this; it is not documented in their API as far as we know.
+
+**After updating:** flush memcached and restart PHP. The module does not need to be deactivated.
+
 ## 2.16.4
 
 Found in an external review of 2.16.3:

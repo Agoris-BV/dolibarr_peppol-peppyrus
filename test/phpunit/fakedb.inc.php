@@ -13,6 +13,8 @@ class PeppolTestFakeDb
 {
 	/** @var string */
 	public $failOn;
+	/** @var string Database type, as DoliDB (since 2.16.5, for the lock on sending) */
+	public $type = 'mysqli';
 	/** @var array<int,object> */
 	public $rows;
 	/** @var string[] */

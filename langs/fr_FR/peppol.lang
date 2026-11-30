@@ -202,6 +202,7 @@ peppolSendSuccess = Document envoyé avec succès sur le réseau Peppol
 peppolSendLogUnreadable = Le journal Peppol de cette facture ne peut pas être lu (erreur de base de données). Rien n'a été envoyé.
 peppolSendAlreadySent = Cette facture a déjà été envoyée via Peppol (message %s). L'identifiant du message est maintenant enregistré sur la facture ; rien n'a été renvoyé.
 peppolSendIdNotStored = La facture a été envoyée (message %s), mais l'identifiant du message n'a pas pu être enregistré sur la facture. Elle ne sera pas renvoyée ; l'identifiant figure dans le journal Peppol.
+peppolSendBusy = Cette facture est en cours d'envoi via Peppol, ou la vérification a échoué. Rien n'a été envoyé ; réessayez dans une minute.
 peppolSendError = Erreur lors de l'envoi du document
 peppolSendErrorNoMessageId = Le serveur n'a pas retourné d'identifiant de message
 peppolSendValidationError = Erreur de validation du document
