@@ -459,6 +459,7 @@ peppolOutgoingQuery = Vraag van de klant
 peppolOutgoingRejected = Geweigerd door de klant
 # Creditnota's van leveranciers, sinds 2.13.0
 peppolBookCreditNoSource = Deze creditnota hoort bij factuur %s, maar die is bij deze leverancier niet ingeboekt. Boek eerst die factuur in.
+peppolBookDbError = De database kon niet worden gelezen of bijgewerkt; er is niets ingeboekt. Probeer het opnieuw of laat de beheerder het logboek bekijken.
 peppolBookCreditNoReference = In deze creditnota staat niet welke factuur wordt gecrediteerd. Boek hem met de hand in als creditnota bij de inkoopfactuur.
 # Abonnement bij Peppyrus, sinds 2.13.0
 peppolLicenseReceived = Ontvangen deze maand

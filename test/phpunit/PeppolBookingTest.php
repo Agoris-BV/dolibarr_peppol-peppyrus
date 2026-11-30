@@ -7,6 +7,7 @@
 use PHPUnit\Framework\TestCase;
 
 require_once dirname(__DIR__, 2).'/class/peppolbooking.class.php';
+require_once __DIR__.'/fakedb.inc.php';
 
 /**
  * Stand-in for the user (rights as User::hasRight())
@@ -356,5 +357,22 @@ class PeppolBookingTest extends TestCase
 		$this->assertCount(1, $booking->warnings);
 		unset($conf->global->PEPPOL_IR_SEND_APPROVAL);
 		unlink($file);
+	}
+
+	/**
+	 * Since 2.16.1: a failed query in findInvoice() is not "not found". Before, book() then created the supplier invoice
+	 * a second time.
+	 *
+	 * @return void
+	 */
+	public function testFindInvoiceDatabaseError()
+	{
+		$find = new ReflectionMethod('PeppolBooking', 'findInvoice');
+		if (PHP_VERSION_ID < 80100) {
+			$find->setAccessible(true);
+		}
+		$this->assertSame(-1, $find->invoke(new PeppolBooking(new PeppolTestFakeDb('facture_fourn')), 5, 'F-1'));
+		$this->assertSame(0, $find->invoke(new PeppolBooking(new PeppolTestFakeDb()), 5, 'F-1'));
+		$this->assertSame(7, $find->invoke(new PeppolBooking(new PeppolTestFakeDb('', array((object) array('rowid' => 7)))), 5, 'F-1'));
 	}
 }

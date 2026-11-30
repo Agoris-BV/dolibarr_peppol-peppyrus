@@ -317,6 +317,7 @@ peppolOutgoingQuery = Rückfrage des Kunden
 peppolOutgoingRejected = Vom Kunden abgelehnt
 # Gutschriften von Lieferanten, seit 2.13.0
 peppolBookCreditNoSource = Diese Gutschrift gehört zu Rechnung %s, die für diesen Lieferanten nicht gebucht ist. Buchen Sie zuerst diese Rechnung.
+peppolBookDbError = Die Datenbank konnte nicht gelesen oder aktualisiert werden; es wurde nichts gebucht. Versuchen Sie es erneut oder lassen Sie den Administrator das Protokoll prüfen.
 peppolBookCreditNoReference = Diese Gutschrift gibt nicht an, welche Rechnung sie korrigiert. Buchen Sie sie von Hand als Gutschrift zur Lieferantenrechnung.
 # Peppyrus-Abonnement, seit 2.13.0
 peppolLicenseReceived = Diesen Monat empfangen

@@ -7,6 +7,7 @@
 use PHPUnit\Framework\TestCase;
 
 require_once DOL_DOCUMENT_ROOT.'/custom/peppolpeppyrus/class/ap-peppyrus.class.php';
+require_once __DIR__.'/fakedb.inc.php';
 
 /**
  * Makes the protected method reachable for the test
@@ -22,6 +23,20 @@ class ApPeppyrusTestDubbel extends \custom\peppolpeppyrus\Peppyrus
 	public function lees($content)
 	{
 		return $this->parseValidationError($content);
+	}
+}
+
+/**
+ * Peppyrus with a fixed API key, so no setting is needed (since 2.16.1)
+ */
+class ApPeppyrusTestSleutel extends \custom\peppolpeppyrus\Peppyrus
+{
+	/**
+	 * @return string
+	 */
+	protected function getApiKey()
+	{
+		return 'test';
 	}
 }
 
@@ -45,5 +60,19 @@ class ApPeppyrusTest extends TestCase
 
 		$uit = $ap->lees('<html><script>x</script>Geen JSON</html>');
 		$this->assertStringNotContainsString('<script', $uit);
+	}
+
+	/**
+	 * Since 2.16.1: when the database can not tell whether an Invoice Response was already processed, nothing is stored
+	 * and nothing is confirmed (the response comes again). Before, it was stored a second time.
+	 *
+	 * @return void
+	 */
+	public function testInvoiceResponseDatabaseError()
+	{
+		$db = new PeppolTestFakeDb('peppol WHERE');
+		$ap = new ApPeppyrusTestSleutel($db);
+		$this->assertSame(-4, $ap->processInvoiceResponse((object) array('id' => 'abc-123')));
+		$this->assertCount(1, $db->log, 'after the failed query no other query (no log line, no confirmation)');
 	}
 }

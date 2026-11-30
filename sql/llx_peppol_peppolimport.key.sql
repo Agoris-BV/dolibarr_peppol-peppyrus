@@ -22,6 +22,6 @@ ALTER TABLE llx_peppol_peppolimport ADD CONSTRAINT llx_peppol_peppolimport_fk_us
 ALTER TABLE llx_peppol_peppolimport ADD INDEX idx_peppol_peppolimport_status (status);
 -- END MODULEBUILDER INDEXES
 
---ALTER TABLE llx_peppol_peppolimport ADD UNIQUE INDEX uk_peppol_peppolimport_fieldxy(fieldx, fieldy);
+-- ALTER TABLE llx_peppol_peppolimport ADD UNIQUE INDEX uk_peppol_peppolimport_fieldxy(fieldx, fieldy);
 
---ALTER TABLE llx_peppol_peppolimport ADD CONSTRAINT llx_peppol_peppolimport_fk_field FOREIGN KEY (fk_field) REFERENCES llx_scaninvoices_myotherobject(rowid);
+-- ALTER TABLE llx_peppol_peppolimport ADD CONSTRAINT llx_peppol_peppolimport_fk_field FOREIGN KEY (fk_field) REFERENCES llx_scaninvoices_myotherobject(rowid);

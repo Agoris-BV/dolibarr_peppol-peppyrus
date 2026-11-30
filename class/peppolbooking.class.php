@@ -420,7 +420,11 @@ class PeppolBooking
 		$sourceId = 0;
 		if ($data['credit']) {
 			$sourceId = $data['source'] !== '' ? $this->findInvoice($socid, $data['source']) : 0;
-			if ($sourceId <= 0 && !getDolGlobalString('INVOICE_CREDIT_NOTE_STANDALONE')) {
+			if ($sourceId < 0) {
+				$this->error = $langs->trans('peppolBookDbError');
+				return -15;
+			}
+			if ($sourceId === 0 && !getDolGlobalString('INVOICE_CREDIT_NOTE_STANDALONE')) {
 				$this->error = $langs->trans($data['source'] !== '' ? 'peppolBookCreditNoSource' : 'peppolBookCreditNoReference', $data['source']);
 				return -5;
 			}
@@ -428,6 +432,10 @@ class PeppolBooking
 
 		// Already booked by hand (same supplier, same invoice number): link instead of a second invoice
 		$existing = $this->findInvoice($socid, $data['number']);
+		if ($existing < 0) {
+			$this->error = $langs->trans('peppolBookDbError');
+			return -15;
+		}
 		if ($existing > 0) {
 			$this->invoiceId = $existing;
 			$this->linkDocument($pi, $user, $existing, $socid);
@@ -437,8 +445,11 @@ class PeppolBooking
 			return $existing;
 		}
 
-		// Supplier invoice with lines
-		$this->db->begin();
+		// Supplier invoice with lines (since 2.16.1 the outcome of begin, commit and rollback is checked)
+		if ($this->db->begin() <= 0) {
+			$this->error = $langs->trans('peppolBookDbError');
+			return -15;
+		}
 		$inv = new FactureFournisseur($this->db);
 		$inv->socid = $socid;
 		$inv->ref_supplier = $data['number'];
@@ -453,19 +464,36 @@ class PeppolBooking
 		$inv->note_private = $langs->trans('peppolBookNote', $pi->ref) . ($data['iban'] !== '' ? "\n" . 'IBAN: ' . $data['iban'] : '');
 		$id = $inv->create($user);
 		if ($id <= 0) {
-			$this->db->rollback();
+			if (!$this->db->rollback()) {
+				// Rollback failed: close the connection so MySQL discards the open transaction (a next BEGIN would commit it)
+				dol_syslog('PeppolBooking: rollback failed; connection closed', LOG_ERR);
+				$this->db->close();
+			}
 			$this->error = $inv->error ? $inv->error : implode(', ', $inv->errors);
 			return -12;
 		}
 		foreach ($data['lines'] as $line) {
 			$res = $inv->addline($line['desc'], price2num($line['pu_ht'], 'MU'), $line['vat_rate'], 0, 0, $line['qty'], 0, 0, 0, 0, 0, 0, 'HT');
 			if ($res < 0) {
-				$this->db->rollback();
+				if (!$this->db->rollback()) {
+					// Rollback failed: close the connection so MySQL discards the open transaction (a next BEGIN would commit it)
+					dol_syslog('PeppolBooking: rollback failed; connection closed', LOG_ERR);
+					$this->db->close();
+				}
 				$this->error = $inv->error ? $inv->error : implode(', ', $inv->errors);
 				return -13;
 			}
 		}
-		$this->db->commit();
+		if ($this->db->commit() <= 0) {
+			dol_syslog('PeppolBooking::book commit failed: ' . $this->db->lasterror(), LOG_ERR);
+			if (!$this->db->rollback()) {
+				// Rollback failed: close the connection so MySQL discards the open transaction (a next BEGIN would commit it)
+				dol_syslog('PeppolBooking: rollback failed; connection closed', LOG_ERR);
+				$this->db->close();
+			}
+			$this->error = $langs->trans('peppolBookDbError');
+			return -15;
+		}
 		$this->invoiceId = (int) $id;
 		$inv->fetch($id);
 
@@ -651,7 +679,7 @@ class PeppolBooking
 	 *
 	 * @param	int		$socid	Supplier
 	 * @param	string	$number	Invoice number of the supplier
-	 * @return	int		Id, or 0
+	 * @return	int		Id, 0 when not found, -1 on a database error (since 2.16.1)
 	 */
 	private function findInvoice($socid, $number)
 	{
@@ -659,10 +687,13 @@ class PeppolBooking
 		$sql .= " WHERE f.entity IN (" . getEntity('supplier_invoice') . ") AND f.fk_soc = " . ((int) $socid);
 		$sql .= " AND f.ref_supplier = '" . $this->db->escape($number) . "'";
 		$resql = $this->db->query($sql);
-		if ($resql && ($obj = $this->db->fetch_object($resql))) {
-			return (int) $obj->rowid;
+		if (!$resql) {
+			// Since 2.16.1: a failed query is not "not found" (that would book the invoice a second time)
+			dol_syslog('PeppolBooking::findInvoice ' . $this->db->lasterror(), LOG_ERR);
+			return -1;
 		}
-		return 0;
+		$obj = $this->db->fetch_object($resql);
+		return $obj ? (int) $obj->rowid : 0;
 	}
 
 	/**
