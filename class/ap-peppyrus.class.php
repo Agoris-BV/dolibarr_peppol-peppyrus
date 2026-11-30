@@ -73,6 +73,21 @@ class Peppyrus extends PeppolAP
 	}
 
 	/**
+	 * One request to the API of the access point (since 2.16.2 a method of its own, so that a test can replace the access
+	 * point; the checks of peppolApiRequest() stay the same)
+	 *
+	 * @param	string		$url		URL
+	 * @param	string		$method		GET, POST, PATCH, ...
+	 * @param	string		$body		Body
+	 * @param	string[]	$headers	Headers
+	 * @return	array<string,mixed>		Result of peppolApiRequest()
+	 */
+	protected function apiRequest($url, $method, $body, $headers)
+	{
+		return peppolApiRequest($url, $method, $body, $headers);
+	}
+
+	/**
 	 * Handle API response with proper error codes
 	 *
 	 * @param   array<string, mixed>   $result   Result of peppolApiRequest() (same keys as getURLContent())
@@ -660,6 +675,13 @@ class Peppyrus extends PeppolAP
 			if ($res > 0) {
 				// Known, but still unconfirmed at the access point: the earlier download or confirmation failed, try again
 				dol_syslog("Peppyrus::getSupplierInvoicesList document known but not confirmed, retry download");
+				// Since 2.16.2: an import whose validation failed last time is validated first, and stays unconfirmed when
+				// that fails again
+				if ((int) $pi->status === Peppolimport::STATUS_DRAFT && $pi->validate($user) <= 0) {
+					dol_syslog('Peppyrus::getSupplierInvoicesList validation of import ' . ((int) $pi->id) . ' failed again: ' . $pi->error, LOG_ERR);
+					$this->fetchStats['failed']++;
+					continue;
+				}
 				$resXml = $this->getSupplierInvoice($pi);
 				if ($resXml > 0 && $this->confirmSupplierInvoice($pi) > 0) {
 					$this->fetchStats['retried']++;
@@ -678,6 +700,13 @@ class Peppyrus extends PeppolAP
 			if ($res > 0) {
 				$res = $pi->validate($user);
 				dol_syslog("Peppolimport Validate return " . ((int) $res));
+				if ($res <= 0) {
+					// Since 2.16.2: a failed validation stops here: no download and no confirmation, so the document stays at
+					// the access point. The next fetch finds the draft import by its Peppol id and tries again.
+					dol_syslog('Peppyrus::getSupplierInvoicesList validation of import ' . ((int) $pi->id) . ' failed: ' . $pi->error, LOG_ERR);
+					$this->fetchStats['failed']++;
+					continue;
+				}
 				$resXml = $this->getSupplierInvoice($pi);
 				$resPdf = $this->getSupplierInvoicePdf($pi);
 
@@ -733,7 +762,7 @@ class Peppyrus extends PeppolAP
 		$known = $this->db->num_rows($resql) > 0;
 
 		if (!$known) {
-			$result = peppolApiRequest($this->getApiUrl() . 'message/' . rawurlencode($id), 'GET', '', $headers);
+			$result = $this->apiRequest($this->getApiUrl() . 'message/' . rawurlencode($id), 'GET', '', $headers);
 			$response = $this->handleApiResponse($result, 'processInvoiceResponse');
 			if (!$response['success'] || !isset($response['data']->fileContent)) {
 				return -2;
@@ -775,7 +804,7 @@ class Peppyrus extends PeppolAP
 			if ($fid <= 0) {
 				$text = $langs->transnoentitiesnoconv('peppolResponseUnmatched', $ir['invoiceId'], $label);
 			}
-			peppolAddLog('peppyrus', $fid, 1, 'IR:' . $ir['code'], $text, (string) json_encode(array(
+			$logged = peppolAddLog('peppyrus', $fid, 1, 'IR:' . $ir['code'], $text, (string) json_encode(array(
 				'messageId' => $id,
 				'code' => $ir['code'],
 				'reason' => $ir['reason'],
@@ -783,13 +812,19 @@ class Peppyrus extends PeppolAP
 				'invoiceId' => $ir['invoiceId'],
 				'invoiceDate' => $ir['invoiceDate'],
 			)));
+			if ($logged < 0) {
+				// Since 2.16.2: not stored, so not confirmed either; the response comes again on the next fetch. Before, it
+				// was confirmed anyway and disappeared from the access point without being in Dolibarr.
+				dol_syslog('Peppyrus::processInvoiceResponse message ' . $id . ' could not be stored, not confirmed', LOG_ERR);
+				return -5;
+			}
 			if ($fid > 0 && in_array($ir['code'], array('RE', 'UQ'), true)) {
 				$this->agendaResponse($fid, $socid, $ref, $ir['code'], $text);
 			}
 		}
 
 		// Confirm at Peppyrus, so it does not come again
-		$confirm = peppolApiRequest($this->getApiUrl() . 'message/' . rawurlencode($id) . '/confirm', 'PATCH', '', $headers);
+		$confirm = $this->apiRequest($this->getApiUrl() . 'message/' . rawurlencode($id) . '/confirm', 'PATCH', '', $headers);
 		$this->handleApiResponse($confirm, 'processInvoiceResponse confirm');
 		return 1;
 	}

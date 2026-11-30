@@ -315,4 +315,17 @@ class PeppolCandidateCheckTest extends TestCase
 		$this->assertStringContainsString('(HTTP 503)', $msg);
 		$this->assertStringNotContainsString('peppolCandidateCheck', $msg);
 	}
+
+	/**
+	 * Since 2.16.2, peppol_candidates.php (text check of the page): a rollback only when begin() actually started a
+	 * transaction; a failed query before begin() is an error, not "nothing to do".
+	 *
+	 * @return void
+	 */
+	public function testBulkActionTransaction()
+	{
+		$code = (string) file_get_contents(dirname(__DIR__, 2).'/peppol_candidates.php');
+		$this->assertStringContainsString('$started = !$dbError && $db->begin() > 0;', $code);
+		$this->assertStringContainsString('if ($started && !$db->rollback()) {', $code);
+	}
 }

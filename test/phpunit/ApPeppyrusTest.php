@@ -41,6 +41,30 @@ class ApPeppyrusTestSleutel extends \custom\peppolpeppyrus\Peppyrus
 }
 
 /**
+ * Peppyrus with a stand-in access point: records every request and answers from $answers (since 2.16.2)
+ */
+class ApPeppyrusTestAp extends ApPeppyrusTestSleutel
+{
+	/** @var array<int,array{0:string,1:string}> */
+	public $requests = array();
+	/** @var array<string,array<string,mixed>> Answer per method */
+	public $answers = array();
+
+	/**
+	 * @param string   $url     URL
+	 * @param string   $method  Method
+	 * @param string   $body    Body
+	 * @param string[] $headers Headers
+	 * @return array<string,mixed>
+	 */
+	protected function apiRequest($url, $method, $body, $headers)
+	{
+		$this->requests[] = array($method, $url);
+		return $this->answers[$method] ?? array('http_code' => 200, 'content' => '');
+	}
+}
+
+/**
  * Text from the access point is escaped before it is shown (from the original module, #19)
  */
 class ApPeppyrusTest extends TestCase
@@ -74,5 +98,49 @@ class ApPeppyrusTest extends TestCase
 		$ap = new ApPeppyrusTestSleutel($db);
 		$this->assertSame(-4, $ap->processInvoiceResponse((object) array('id' => 'abc-123')));
 		$this->assertCount(1, $db->log, 'after the failed query no other query (no log line, no confirmation)');
+	}
+
+	/**
+	 * Since 2.16.2: an Invoice Response that can not be stored in the Peppol log is not confirmed at the access point
+	 * (it comes again). Before, it was confirmed anyway and disappeared without being in Dolibarr.
+	 *
+	 * @return void
+	 */
+	public function testInvoiceResponseNotStoredNotConfirmed()
+	{
+		global $db;
+		$xml = peppolInvoiceResponseXml(array('id' => 'IR-1', 'date' => '2026-11-10', 'sender' => '0106:12345678', 'senderName' => 'Buyer',
+			'receiver' => '0208:0475670182', 'receiverName' => 'Supplier', 'code' => 'AP', 'reason' => '', 'reasonText' => '',
+			'invoiceId' => 'F2026-001', 'invoiceDate' => '2026-11-01'));
+		$oldDb = $db;
+		$db = new PeppolTestFakeDb('INSERT INTO');
+		try {
+			$ap = new ApPeppyrusTestAp($db);
+			$ap->answers['GET'] = array('http_code' => 200, 'content' => (string) json_encode(array('fileContent' => base64_encode($xml))));
+			$this->assertSame(-5, $ap->processInvoiceResponse((object) array('id' => 'msg-1', 'sender' => '0106:12345678')));
+			$this->assertSame(array('GET'), array_column($ap->requests, 0), 'no confirmation (PATCH) after a failed store');
+
+			// Stored: then it is confirmed
+			$db = new PeppolTestFakeDb();
+			$ap = new ApPeppyrusTestAp($db);
+			$ap->answers['GET'] = array('http_code' => 200, 'content' => (string) json_encode(array('fileContent' => base64_encode($xml))));
+			$this->assertSame(1, $ap->processInvoiceResponse((object) array('id' => 'msg-1', 'sender' => '0106:12345678')));
+			$this->assertSame(array('GET', 'PATCH'), array_column($ap->requests, 0));
+		} finally {
+			$db = $oldDb;
+		}
+	}
+
+	/**
+	 * Since 2.16.2, in getSupplierInvoicesList(): a failed validation of a new import stops before download and
+	 * confirmation, and a known draft import is validated before it is confirmed (text check of the source).
+	 *
+	 * @return void
+	 */
+	public function testFetchValidationChecked()
+	{
+		$code = (string) file_get_contents(dirname(__DIR__, 2).'/class/ap-peppyrus.class.php');
+		$this->assertMatchesRegularExpression('/\$res = \$pi->validate\(\$user\);\s*dol_syslog\([^;]*;\s*if \(\$res <= 0\) \{[^}]*continue;/s', $code);
+		$this->assertMatchesRegularExpression('/Peppolimport::STATUS_DRAFT && \$pi->validate\(\$user\) <= 0\) \{[^}]*continue;/s', $code);
 	}
 }

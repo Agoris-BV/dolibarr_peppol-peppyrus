@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.16.2
+
+Found in a review of 2.16.1:
+
+- **Invoice Responses of customers could still be lost.** When reading the database worked but storing the response in the Peppol log failed, the response was confirmed at the access point anyway and disappeared without being in Dolibarr. Now it is not confirmed when it can not be stored; it comes again on the next fetch. Test `testInvoiceResponseNotStoredNotConfirmed` (with a stand-in access point: the API requests now go through the method `apiRequest()`, which a test can replace).
+- **Fetching received invoices: a failed validation of the import stops there.** Before, the outcome of `validate()` was only logged; the document was then downloaded and confirmed anyway. Now it stays unconfirmed at the access point. The next fetch finds the draft import by its Peppol id, validates it first, and confirms it only when that works.
+- **Peppol candidates:** a rollback only when a transaction was actually started.
+- **Daily check of failed sendings:** a failed query "already reported?" no longer reports every failed invoice again (with a second log line and agenda event); the scheduled job ends with an error.
+
+**After updating:** flush memcached and restart PHP. The module does not need to be deactivated.
+
 ## 2.16.1
 
 - **A failed database query no longer counts as "not found".** Found while applying the checks of dolibarr-module to this module:
