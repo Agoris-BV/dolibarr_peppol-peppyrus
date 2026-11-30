@@ -738,7 +738,8 @@ class Peppyrus extends PeppolAP
 	 * customer of that invoice. On a rejection or a query also an agenda event. Then confirm it.
 	 *
 	 * @param	object	$entry	Message of message/list
-	 * @return	int		1 stored with an invoice, 2 stored without invoice, <= 0 error
+	 * @return	int		1 stored and confirmed, <= 0 error (-6: stored, but the confirmation failed; it is confirmed on
+	 *					the next fetch without storing it again)
 	 */
 	public function processInvoiceResponse($entry)
 	{
@@ -825,7 +826,12 @@ class Peppyrus extends PeppolAP
 
 		// Confirm at Peppyrus, so it does not come again
 		$confirm = $this->apiRequest($this->getApiUrl() . 'message/' . rawurlencode($id) . '/confirm', 'PATCH', '', $headers);
-		$this->handleApiResponse($confirm, 'processInvoiceResponse confirm');
+		$confirmed = $this->handleApiResponse($confirm, 'processInvoiceResponse confirm');
+		if (!$confirmed['success']) {
+			// Since 2.16.3: not reported as done. The response is stored, so the next fetch only confirms it again.
+			dol_syslog('Peppyrus::processInvoiceResponse message ' . $id . ' stored, but confirming it failed: ' . strip_tags((string) $confirmed['error_msg']), LOG_ERR);
+			return -6;
+		}
 		return 1;
 	}
 
