@@ -159,8 +159,10 @@ if (in_array($action, array('link', 'ignore', 'restore')) && is_array($toselect)
 	$nbskip = 0;
 	$nberr = 0;
 	$linkedsoc = array();
-	// Since 2.16.1 the outcome of begin, commit and rollback is checked
-	if ($dbError || $db->begin() <= 0) {
+	// Since 2.16.1 the outcome of begin, commit and rollback is checked; since 2.16.2 a rollback only when a transaction
+	// was actually started
+	$started = !$dbError && $db->begin() > 0;
+	if (!$started) {
 		$nberr++;
 		$allowed = array();
 	}
@@ -190,7 +192,7 @@ if (in_array($action, array('link', 'ignore', 'restore')) && is_array($toselect)
 		$nberr++;
 	}
 	if ($nberr > 0) {
-		if (!$db->rollback()) {
+		if ($started && !$db->rollback()) {
 			// Rollback failed: close the connection so MySQL discards the open transaction (a next BEGIN would commit it)
 			dol_syslog('peppol_candidates: rollback failed; connection closed', LOG_ERR);
 			$db->close();

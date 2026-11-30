@@ -75,6 +75,15 @@ class PeppolTestFakeDb
 	}
 
 	/**
+	 * @param string $table Table
+	 * @return int
+	 */
+	public function last_insert_id($table)
+	{
+		return 1;
+	}
+
+	/**
 	 * @return string
 	 */
 	public function lasterror()

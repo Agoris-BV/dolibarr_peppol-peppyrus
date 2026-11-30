@@ -94,7 +94,15 @@ class PeppolFailedCheck
 			$sql = "SELECT DISTINCT fk_object FROM ".MAIN_DB_PREFIX."peppol WHERE object_typeid = 1 AND status = 'FAILED'";
 			$sql .= " AND entity IN (".getEntity('invoice').") AND fk_object IN (".$this->db->sanitize(implode(',', array_map('intval', $invoices))).")";
 			$resql = $this->db->query($sql);
-			while ($resql && ($obj = $this->db->fetch_object($resql))) {
+			if (!$resql) {
+				// Since 2.16.2: a failed query is not "nothing reported yet" (that reported every failed invoice again,
+				// with a second log line and agenda event)
+				$this->error = $this->db->lasterror();
+				dol_syslog('PeppolFailedCheck::runDailyCheck ' . $this->error, LOG_ERR);
+				$this->output = $this->error;
+				return -1;
+			}
+			while ($obj = $this->db->fetch_object($resql)) {
 				$reported[(int) $obj->fk_object] = true;
 			}
 		}
