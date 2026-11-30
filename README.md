@@ -120,6 +120,16 @@ Two settings keep invoices out of Peppol, for example invoices with health data 
 
 Such an invoice gets no Peppol file and is never sent, not by hand and not by the scheduled job. Both are empty by default.
 
+## Sending an invoice twice: how the module prevents it, and what to do if it is unclear
+
+- An invoice is sent once. The Peppyrus message id is stored on the invoice (extra field `peppol_id`), and the sending is recorded in the Peppol log. The scheduled job only sends invoices without a message id.
+- Each invoice is locked while it is sent (since 2.16.5). Before sending, the module looks in the Peppol log. If the invoice was already accepted by Peppyrus (HTTP 200) and no failure was reported after that, it is not sent again; the message id is restored on the invoice (since 2.16.4).
+- **When it is unclear.** In one rare case Dolibarr does not record a sending: Peppyrus accepted the invoice, but both the Peppol log line and the message id on the invoice could not be stored (database error). The user then saw an error with the message id, and the id is in the error log of Dolibarr (`Peppyrus::storeMessageId`, level ERR). In that case, do not send the invoice again until you have checked:
+  1. Open *Peppol → Outgoing* and look in the folders at Peppyrus (outbox, sent, failed), or log in at Peppyrus and look for a message to this customer on the date of the attempt.
+  2. Found, and not failed: enter the message id in the extra field `Peppol ID` of the invoice. The invoice then counts as sent.
+  3. Not found, or failed: send the invoice again.
+- An idempotency key (a reference at Peppyrus that refuses the same invoice twice) would close this gap. As far as we know the Peppyrus API does not offer one; this is to be confirmed with Peppyrus.
+
 ## Daily check of failed deliveries
 
 A daily scheduled job ("Peppol: daily check of invoices the access point could not deliver") reads the folder FAILED at Peppyrus. For each own invoice that could not be delivered, one line "failed" is added to the Peppol tab of the invoice and, with the agenda on, an event on the invoice. The invoice itself does not change. The user of the scheduled job needs the right "Peppol: read".
