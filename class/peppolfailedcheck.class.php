@@ -75,7 +75,7 @@ class PeppolFailedCheck
 		$invoices = array();
 		$conditions = array();
 		foreach ($failed as $f) {
-			if (preg_match('/^[A-Za-z0-9._:-]{1,100}$/', $f['id'])) {
+			if (preg_match('/^[A-Za-z0-9._:-]{1,100}$/D', $f['id'])) {
 				$conditions[] = "fe.peppol_id = '".$this->db->escape($f['id'])."'";
 			}
 		}

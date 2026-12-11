@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.17.1
+
+- **Opening an incoming document no longer downloads its PDF.** The card shows the PDF in the page (`<object>`), but `document.php` was called without `attachment=0`. Dolibarr then sends `Content-Disposition: attachment`, and the browser saved the PDF to the computer each time the card was opened. Now `attachment=0` is passed and the PDF is shown inline. The button "Download PDF" still downloads. Test `testCardEmbedsPdfInline`.
+
+**After updating:** flush memcached and restart PHP. The module does not need to be deactivated.
+
+## 2.17.0
+
+Incoming documents: more of what Peppyrus sends is kept, and the supplier is recognised by its Peppol ID.
+
+- **The supplier is recognised from the Peppol ID of the sender.** A supplier can send from several Peppol IDs (for example its enterprise number, its VAT number and the ID of its invoicing service). When a document is fetched, the module looks up the sender: the Peppol ID of a third party, or a Peppol ID linked to a third party on the page Peppol candidates. Then the data of the supplier in the invoice (Peppol ID, VAT number, registration number). Only an unambiguous match is filled in (`peppolSupplierForSender()`, `peppolChooseSupplierForSender()`, `Peppolimport::recognizeSupplier()`).
+- **The module learns.** When a document gets a supplier (chosen with the pencil, recognised, or booked), the Peppol ID of the sender is stored on the page Peppol candidates as linked to that supplier ("Sent a document from it"), unless it is already the Peppol ID of the third party. The next document from it is recognised. A correction by hand wins over an earlier link (`peppolRememberSender()`).
+- **Peppol candidates: more than one Peppol ID per supplier.** Linking a candidate of a third party that already has a Peppol ID skipped it. Now it is linked as an extra Peppol ID: it does not replace the Peppol ID used for sending, but documents from it are recognised.
+- **Booking uses the supplier on the document** (recognised or chosen by hand) before looking it up in the invoice (`PeppolBooking::supplierOfDocument()`).
+- **More envelope data stored:** scheme of sender and receiver with a readable name (for example "0208 (BE enterprise number)"), document type, process, time of receipt by Peppyrus, and the SHA1 checksum of the XML. A document fetched earlier gets the empty fields filled on the next download (`peppolImportEnvelopeFields()`, `peppolParticipantSchemeName()`).
+- **Card of an incoming document:** the invoice number, date, amount and the supplier as the invoice states them (name, VAT number, registration number, Peppol ID), and the button "Recognise supplier" for documents fetched earlier. The fields of the old access point that Peppyrus never fills (c1CountryCode, c2*, c3IncomingUniqueID, c3MessageID, conversationID, sbdhInstanceID) are no longer shown; the columns stay in the database. The other fields have readable labels.
+- Tests `testParticipantSchemeName`, `testImportEnvelopeFields`, `testChooseSupplierForSender`.
+- Found by the security check of dolibarr-module: regular expressions with `^...$` now have the flag `D` (otherwise `$` accepts a line break at the end), and the details in the Peppol tab of an invoice keep their line breaks (`dol_escape_htmltag(..., 0, 1)` in a `<pre>` block).
+
+**After updating:** flush memcached and restart PHP. The module does not need to be deactivated (no database change). For documents fetched earlier: open the card and click "Recognise supplier", or choose the supplier with the pencil.
+
 ## 2.16.5
 
 Found in an independent review of 2.16.4:

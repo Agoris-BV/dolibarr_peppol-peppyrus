@@ -414,7 +414,7 @@ foreach ($search as $key => $val) {
 		if (preg_match('/(_dtstart|_dtend)$/', $key) && $search[$key] != '') {
 			$columnName = preg_replace('/(_dtstart|_dtend)$/', '', $key);
 			// A column name cannot be quoted: only a defined field with a plain name (letters, digits, underscore)
-			if (isset($object->fields[$columnName]) && preg_match('/^[a-z0-9_]+$/i', $columnName) && preg_match('/^(date|timestamp|datetime)/', $object->fields[$columnName]['type'])) {
+			if (isset($object->fields[$columnName]) && preg_match('/^[a-z0-9_]+$/iD', $columnName) && preg_match('/^(date|timestamp|datetime)/', $object->fields[$columnName]['type'])) {
 				if (preg_match('/_dtstart$/', $key)) {
 					$sql .= " AND t.".$db->escape($columnName)." >= '".$db->idate($search[$key])."'"; // @phan-suppress-current-line SqlInjectionUnquotedEscape -- column name of a defined field, checked above
 				}

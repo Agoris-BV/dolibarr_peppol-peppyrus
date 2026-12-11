@@ -62,7 +62,7 @@ function peppolDirectorySearchCandidates($thirdparty)
 function peppolSchemeLabel($icd)
 {
 	global $langs;
-	if (!preg_match('/^\d{4}$/', (string) $icd)) {
+	if (!preg_match('/^\d{4}$/D', (string) $icd)) {
 		return '';
 	}
 	$key = 'peppolScheme' . $icd;
@@ -90,7 +90,7 @@ function peppolDirectoryMatchInfo($match, $thirdparty = null)
 	}
 	$info['participantId'] = (string) ($match['participantID']['value'] ?? '');
 	$info['scheme'] = (string) ($match['participantID']['scheme'] ?? '');
-	if (preg_match('/^(\d{4}):(.+)$/', $info['participantId'], $reg)) {
+	if (preg_match('/^(\d{4}):(.+)$/D', $info['participantId'], $reg)) {
 		$info['icd'] = $reg[1];
 		$info['value'] = $reg[2];
 	} else {
@@ -583,7 +583,7 @@ function peppolExcludedModels($value)
 	$out = array();
 	foreach (explode(',', (string) $value) as $model) {
 		$model = trim($model);
-		if ($model !== '' && preg_match('/^[A-Za-z0-9_-]{1,64}$/', $model)) {
+		if ($model !== '' && preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $model)) {
 			$out[$model] = $model;
 		}
 	}
@@ -1761,4 +1761,215 @@ function peppolAgendaBookedNote($langs, $docref, $number, $existing, $draft, $ap
 	}
 	$lines[] = $langs->transnoentitiesnoconv($approval ? 'peppolAgendaApprovalSent' : 'peppolAgendaApprovalNotSent');
 	return implode("\n", $lines);
+}
+
+/**
+ * Readable name of the scheme (ICD) of a Peppol participant ID, since 2.17.0. For example "0208:1004134201" gives
+ * "0208 (BE enterprise number)". Pure, without database.
+ *
+ * @param	string	$participantId	Participant ID, ICD:value
+ * @return	string	The ICD with its name, only the ICD when the name is unknown, or '' when there is no ICD
+ */
+function peppolParticipantSchemeName($participantId)
+{
+	$names = array(
+		'0002' => 'FR SIRENE', '0007' => 'SE organisation number', '0009' => 'FR SIRET', '0060' => 'DUNS',
+		'0088' => 'GLN', '0096' => 'DK P-number', '0106' => 'NL KvK number', '0184' => 'DK CVR number',
+		'0190' => 'NL OIN', '0192' => 'NO organisation number', '0195' => 'SG UEN', '0204' => 'DE Leitweg-ID',
+		'0208' => 'BE enterprise number', '0209' => 'GS1', '0210' => 'IT tax code', '0211' => 'IT VAT number',
+		'9906' => 'IT VAT number', '9925' => 'BE VAT number', '9930' => 'DE VAT number', '9944' => 'NL VAT number',
+		'9957' => 'FR VAT number',
+	);
+	if (!preg_match('/^(\d{4}):/', (string) $participantId, $m)) {
+		return '';
+	}
+	return isset($names[$m[1]]) ? $m[1] . ' (' . $names[$m[1]] . ')' : $m[1];
+}
+
+/**
+ * The envelope data of an incoming message of Peppyrus as fields of Peppolimport, since 2.17.0. Only what the message
+ * contains: sender and receiver with their scheme, document type, process and the time Peppyrus received it.
+ * Pure, without database.
+ *
+ * @param	object	$message	Message of message/list or message/{id}
+ * @return	array<string,string>	Field => value, only fields with a value
+ */
+function peppolImportEnvelopeFields($message)
+{
+	$fields = array();
+	$sender = peppolSanitizeIdentifier($message->sender ?? '');
+	$receiver = peppolSanitizeIdentifier($message->recipient ?? '');
+	if ($sender !== '') {
+		$fields['senderID'] = $sender;
+		$fields['senderScheme'] = peppolParticipantSchemeName($sender);
+	}
+	if ($receiver !== '') {
+		$fields['receiverID'] = $receiver;
+		$fields['receiverScheme'] = peppolParticipantSchemeName($receiver);
+	}
+	$clean = function ($value, $max) {
+		$value = is_scalar($value) ? trim((string) $value) : '';
+		return dol_trunc((string) preg_replace('/[^\x20-\x7E]/', '', $value), $max, 'right', 'UTF-8', 1);
+	};
+	$documentType = $clean($message->documentType ?? '', 255);
+	if ($documentType !== '') {
+		$fields['documentTypeScheme'] = 'busdox-docid-qns';
+		$fields['documentTypeValue'] = $documentType;
+	}
+	$processType = $clean($message->processType ?? '', 255);
+	if ($processType !== '') {
+		$fields['processScheme'] = 'cenbii-procid-ubl';
+		$fields['processValue'] = $processType;
+	}
+	$created = $clean($message->created ?? '', 64);
+	if ($created !== '') {
+		$fields['c3Timestamp'] = $created;
+	}
+	return array_filter($fields, function ($v) {
+		return $v !== '';
+	});
+}
+
+/**
+ * Which supplier sent this, by its Peppol ID, since 2.17.0. Pure: decides from the rows the database gave.
+ * First the third parties with this Peppol ID (only one counts). Then the Peppol IDs linked to a third party on the page
+ * Peppol candidates (status linked): the most recent link counts, so a correction wins. Then the new candidates (only
+ * one third party counts). Ignored candidates do not count.
+ *
+ * @param	int[]		$peppolIdSocs	Third parties whose Peppol ID is this ID
+ * @param	object[]	$candidates		Candidates with this ID: fk_soc and status, the most recently changed first
+ * @return	int			Third party, 0 when unknown or not unambiguous
+ */
+function peppolChooseSupplierForSender(array $peppolIdSocs, array $candidates)
+{
+	$peppolIdSocs = array_values(array_unique(array_map('intval', $peppolIdSocs)));
+	if (count($peppolIdSocs) === 1 && $peppolIdSocs[0] > 0) {
+		return $peppolIdSocs[0];
+	}
+	$new = array();
+	foreach ($candidates as $c) {
+		if ((int) $c->status === 1 && (int) $c->fk_soc > 0) {
+			return (int) $c->fk_soc;
+		}
+		if ((int) $c->status === 0 && (int) $c->fk_soc > 0) {
+			$new[(int) $c->fk_soc] = true;
+		}
+	}
+	return count($new) === 1 ? (int) key($new) : 0;
+}
+
+/**
+ * Which supplier sent this, by its Peppol ID (since 2.17.0): the Peppol ID of the third party, or one of the Peppol IDs
+ * on the page Peppol candidates. A supplier can send from several Peppol IDs; each one linked there is recognised.
+ * Only active third parties of the entities of this user.
+ *
+ * @param	DoliDB	$db			Database
+ * @param	string	$senderId	Peppol ID of the sender, e.g. 0208:1004134201
+ * @return	int		Third party, 0 when unknown or not unambiguous, -1 on a database error
+ */
+function peppolSupplierForSender($db, $senderId)
+{
+	global $conf;
+
+	$senderId = strtolower(peppolSanitizeIdentifier($senderId));
+	if ($senderId === '') {
+		return 0;
+	}
+	$socs = array();
+	$sql = "SELECT s.rowid FROM " . MAIN_DB_PREFIX . "societe as s";
+	$sql .= " INNER JOIN " . MAIN_DB_PREFIX . "societe_extrafields as se ON se.fk_object = s.rowid";
+	$sql .= " WHERE s.entity IN (" . getEntity('societe') . ") AND s.status = 1";
+	$sql .= " AND LOWER(se.peppol_id) = '" . $db->escape($senderId) . "'";
+	$sql .= " ORDER BY s.rowid LIMIT 10";
+	$resql = $db->query($sql);
+	if (!$resql) {
+		dol_syslog('peppolSupplierForSender ' . $db->lasterror(), LOG_ERR);
+		return -1;
+	}
+	while ($obj = $db->fetch_object($resql)) {
+		$socs[] = (int) $obj->rowid;
+	}
+	$db->free($resql);
+
+	$candidates = array();
+	$sql = "SELECT c.fk_soc, c.status FROM " . MAIN_DB_PREFIX . "peppol_candidate as c";
+	$sql .= " INNER JOIN " . MAIN_DB_PREFIX . "societe as s ON s.rowid = c.fk_soc";
+	$sql .= " WHERE c.entity = " . ((int) $conf->entity) . " AND s.entity IN (" . getEntity('societe') . ") AND s.status = 1";
+	$sql .= " AND c.status IN (0, 1) AND LOWER(c.participant_id) = '" . $db->escape($senderId) . "'";
+	$sql .= " ORDER BY c.status DESC, c.tms DESC, c.rowid DESC LIMIT 20";
+	$resql = $db->query($sql);
+	if (!$resql) {
+		dol_syslog('peppolSupplierForSender ' . $db->lasterror(), LOG_ERR);
+		return -1;
+	}
+	while ($obj = $db->fetch_object($resql)) {
+		$candidates[] = $obj;
+	}
+	$db->free($resql);
+
+	return peppolChooseSupplierForSender($socs, $candidates);
+}
+
+/**
+ * Remember that this Peppol ID belongs to this supplier (since 2.17.0): as a linked candidate on the page Peppol
+ * candidates, so the next document from this Peppol ID is recognised. Several Peppol IDs per supplier are possible.
+ * Nothing is stored when it is already the Peppol ID of that third party. The Peppol ID of the third party itself
+ * (used for sending) is not changed.
+ *
+ * @param	DoliDB	$db			Database
+ * @param	User	$user		User
+ * @param	string	$senderId	Peppol ID of the sender
+ * @param	int		$socid		Third party
+ * @return	int		1 stored, 0 nothing to do, -1 on a database error
+ */
+function peppolRememberSender($db, $user, $senderId, $socid)
+{
+	global $conf;
+
+	$senderId = peppolSanitizeIdentifier($senderId);
+	if ($senderId === '' || (int) $socid <= 0 || !preg_match('/^\d{4}:./', $senderId)) {
+		return 0;
+	}
+	// The third party must be one of the entities of this user, and have another Peppol ID (or none)
+	$sql = "SELECT s.rowid, se.peppol_id FROM " . MAIN_DB_PREFIX . "societe as s";
+	$sql .= " LEFT JOIN " . MAIN_DB_PREFIX . "societe_extrafields as se ON se.fk_object = s.rowid";
+	$sql .= " WHERE s.rowid = " . ((int) $socid) . " AND s.entity IN (" . getEntity('societe') . ") LIMIT 1";
+	$resql = $db->query($sql);
+	if (!$resql) {
+		dol_syslog('peppolRememberSender ' . $db->lasterror(), LOG_ERR);
+		return -1;
+	}
+	$soc = $db->fetch_object($resql);
+	$db->free($resql);
+	if (!$soc || strtolower((string) $soc->peppol_id) === strtolower($senderId)) {
+		return 0;
+	}
+
+	$sql = "SELECT rowid, status FROM " . MAIN_DB_PREFIX . "peppol_candidate";
+	$sql .= " WHERE entity = " . ((int) $conf->entity) . " AND fk_soc = " . ((int) $socid);
+	$sql .= " AND participant_id = '" . $db->escape($senderId) . "' LIMIT 1";
+	$resql = $db->query($sql);
+	if (!$resql) {
+		dol_syslog('peppolRememberSender ' . $db->lasterror(), LOG_ERR);
+		return -1;
+	}
+	$existing = $db->fetch_object($resql);
+	$db->free($resql);
+	if ($existing) {
+		if ((int) $existing->status === 1) {
+			return 0;
+		}
+		$sql = "UPDATE " . MAIN_DB_PREFIX . "peppol_candidate SET status = 1, fk_user_modif = " . ((int) $user->id);
+		$sql .= " WHERE rowid = " . ((int) $existing->rowid);
+	} else {
+		$sql = "INSERT INTO " . MAIN_DB_PREFIX . "peppol_candidate";
+		$sql .= " (entity, fk_soc, participant_id, participant_scheme, matched_field, status, date_found, fk_user_modif)";
+		$sql .= " VALUES (" . ((int) $conf->entity) . ", " . ((int) $socid) . ", '" . $db->escape(dol_trunc($senderId, 255, 'right', 'UTF-8', 1)) . "',";
+		$sql .= " 'iso6523-actorid-upis', 'inbox', 1, '" . $db->idate(dol_now()) . "', " . ((int) $user->id) . ")";
+	}
+	if (!$db->query($sql)) {
+		dol_syslog('peppolRememberSender ' . $db->lasterror(), LOG_ERR);
+		return -1;
+	}
+	return 1;
 }

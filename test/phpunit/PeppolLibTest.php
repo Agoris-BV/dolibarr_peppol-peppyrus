@@ -555,4 +555,67 @@ class PeppolLibTest extends TestCase
 		require_once DOL_DOCUMENT_ROOT.'/core/db/mysqli.class.php';
 		return $this->createMock(DoliDBMysqli::class);
 	}
+	/**
+	 * Name of the scheme of a Peppol ID (since 2.17.0)
+	 *
+	 * @return void
+	 */
+	public function testParticipantSchemeName()
+	{
+		$this->assertSame('0208 (BE enterprise number)', peppolParticipantSchemeName('0208:1004134201'));
+		$this->assertSame('9944 (NL VAT number)', peppolParticipantSchemeName('9944:NL000000000B01'));
+		$this->assertSame('1234', peppolParticipantSchemeName('1234:abc'));
+		$this->assertSame('', peppolParticipantSchemeName('no scheme'));
+	}
+
+	/**
+	 * Envelope data of an incoming message (since 2.17.0): only what is there, cleaned
+	 *
+	 * @return void
+	 */
+	public function testImportEnvelopeFields()
+	{
+		$msg = (object) array(
+			'sender' => '0208:1004134201',
+			'recipient' => '9944:NL000000000B01',
+			'documentType' => self::INVOICE,
+			'processType' => 'urn:fdc:peppol.eu:2017:poacc:billing:01:1.0',
+			'created' => '2026-12-01T10:15:00+00:00',
+		);
+		$f = peppolImportEnvelopeFields($msg);
+		$this->assertSame('0208:1004134201', $f['senderID']);
+		$this->assertSame('0208 (BE enterprise number)', $f['senderScheme']);
+		$this->assertSame('9944 (NL VAT number)', $f['receiverScheme']);
+		$this->assertSame(self::INVOICE, $f['documentTypeValue']);
+		$this->assertSame('busdox-docid-qns', $f['documentTypeScheme']);
+		$this->assertSame('urn:fdc:peppol.eu:2017:poacc:billing:01:1.0', $f['processValue']);
+		$this->assertSame('2026-12-01T10:15:00+00:00', $f['c3Timestamp']);
+
+		$f = peppolImportEnvelopeFields((object) array('sender' => '0106:12345678', 'documentType' => "<b>\x01"));
+		$this->assertArrayNotHasKey('processValue', $f);
+		$this->assertArrayNotHasKey('receiverID', $f);
+		$this->assertSame('<b>', $f['documentTypeValue']);
+	}
+
+	/**
+	 * Which supplier sent this (since 2.17.0): Peppol ID of the third party, then a linked candidate (most recent), then
+	 * a new candidate of only one third party; ignored candidates are not given
+	 *
+	 * @return void
+	 */
+	public function testChooseSupplierForSender()
+	{
+		$c = function ($soc, $status) {
+			return (object) array('fk_soc' => $soc, 'status' => $status);
+		};
+		$this->assertSame(7, peppolChooseSupplierForSender(array(7), array($c(9, 1))));
+		// Two third parties with this Peppol ID: not unambiguous, then the candidates decide
+		$this->assertSame(9, peppolChooseSupplierForSender(array(7, 8), array($c(9, 1))));
+		// Linked: the first (most recently changed) counts, also when another third party has it linked too
+		$this->assertSame(12, peppolChooseSupplierForSender(array(), array($c(12, 1), $c(11, 1), $c(13, 0))));
+		// Only new candidates: only when they are of one third party
+		$this->assertSame(5, peppolChooseSupplierForSender(array(), array($c(5, 0), $c(5, 0))));
+		$this->assertSame(0, peppolChooseSupplierForSender(array(), array($c(5, 0), $c(6, 0))));
+		$this->assertSame(0, peppolChooseSupplierForSender(array(), array()));
+	}
 }

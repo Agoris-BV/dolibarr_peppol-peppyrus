@@ -115,26 +115,26 @@ class Peppolimport extends \CommonObject
 		'entity' => array('type' => 'integer', 'label' => 'Entity', 'default' => 1, 'enabled' => 1, 'visible' => -2, 'notnull' => 1, 'position' => 20, 'index' => 1),
 		'ref' => array('type' => 'varchar(128)', 'label' => 'Ref', 'enabled' => '1', 'position' => 10, 'notnull' => 1, 'visible' => 4, 'noteditable' => 1, 'default' => '(PROV)', 'index' => 1, 'searchall' => 1, 'showoncombobox' => '1', 'comment' => "Reference of object", 'csslist' => 'nowraponall'),
 		'filename' => array('type' => 'varchar(255)', 'label' => 'Filename', 'enabled' => '1', 'position' => 30, 'notnull' => 0, 'visible' => 1, 'searchall' => 1, 'css' => 'minwidth300', 'help' => "Help text", 'showoncombobox' => '1', 'csslist' => 'tdoverflowmax200'),
-		'sha1' => array('type' => 'varchar(40)', 'label' => 'SHA1', 'enabled' => '1', 'position' => 31, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => "SHA1 CheckSum",),
-		'peppolid' => array('type' => 'varchar(255)', 'label' => 'peppolid', 'enabled' => '1', 'position' => 40, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => "",),
+		'sha1' => array('type' => 'varchar(40)', 'label' => 'peppolFieldSha1', 'enabled' => '1', 'position' => 31, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => "SHA1 CheckSum",),
+		'peppolid' => array('type' => 'varchar(255)', 'label' => 'peppolFieldMessageId', 'enabled' => '1', 'position' => 40, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => "",),
 		'internalNumber' => array('type' => 'integer', 'label' => 'internalNumber', 'default' => 1, 'enabled' => 1, 'visible' => -2, 'notnull' => 1, 'position' => 41, 'index' => 1),
-		'senderScheme' => array('type' => 'varchar(255)', 'label' => 'senderScheme', 'enabled' => '1', 'position' => 51, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'senderID' => array('type' => 'varchar(255)', 'label' => 'senderID', 'enabled' => '1', 'position' => 52, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'receiverScheme' => array('type' => 'varchar(255)', 'label' => 'receiverScheme', 'enabled' => '1', 'position' => 53, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'receiverID' => array('type' => 'varchar(255)', 'label' => 'receiverID', 'enabled' => '1', 'position' => 54, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'c1CountryCode' => array('type' => 'varchar(255)', 'label' => 'c1CountryCode', 'enabled' => '1', 'position' => 55, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'c2Timestamp' => array('type' => 'varchar(255)', 'label' => 'c2Timestamp', 'enabled' => '1', 'position' => 56, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'c2SeatID' => array('type' => 'varchar(255)', 'label' => 'c2SeatID', 'enabled' => '1', 'position' => 57, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'c2MessageID' => array('type' => 'varchar(255)', 'label' => 'c2MessageID', 'enabled' => '1', 'position' => 58, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'c3IncomingUniqueID' => array('type' => 'varchar(255)', 'label' => 'c3IncomingUniqueID', 'enabled' => '1', 'position' => 59, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'c3MessageID' => array('type' => 'varchar(255)', 'label' => 'c3MessageID', 'enabled' => '1', 'position' => 60, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'c3Timestamp' => array('type' => 'varchar(255)', 'label' => 'c3Timestamp', 'enabled' => '1', 'position' => 61, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'conversationID' => array('type' => 'varchar(255)', 'label' => 'conversationID', 'enabled' => '1', 'position' => 62, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'sbdhInstanceID' => array('type' => 'varchar(255)', 'label' => 'sbdhInstanceID', 'enabled' => '1', 'position' => 63, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'processScheme' => array('type' => 'varchar(255)', 'label' => 'processScheme', 'enabled' => '1', 'position' => 64, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'processValue' => array('type' => 'varchar(255)', 'label' => 'processValue', 'enabled' => '1', 'position' => 65, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'documentTypeScheme' => array('type' => 'varchar(255)', 'label' => 'documentTypeScheme', 'enabled' => '1', 'position' => 66, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
-		'documentTypeValue' => array('type' => 'varchar(255)', 'label' => 'documentTypeValue', 'enabled' => '1', 'position' => 67, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
+		'senderScheme' => array('type' => 'varchar(255)', 'label' => 'peppolFieldSenderScheme', 'enabled' => '1', 'position' => 51, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
+		'senderID' => array('type' => 'varchar(255)', 'label' => 'peppolFieldSender', 'enabled' => '1', 'position' => 52, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
+		'receiverScheme' => array('type' => 'varchar(255)', 'label' => 'peppolFieldReceiverScheme', 'enabled' => '1', 'position' => 53, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
+		'receiverID' => array('type' => 'varchar(255)', 'label' => 'peppolFieldReceiver', 'enabled' => '1', 'position' => 54, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
+		'c1CountryCode' => array('type' => 'varchar(255)', 'label' => 'c1CountryCode', 'enabled' => '1', 'position' => 55, 'notnull' => 0, 'visible' => 0, 'css' => 'minwidth300', 'help' => '',),
+		'c2Timestamp' => array('type' => 'varchar(255)', 'label' => 'c2Timestamp', 'enabled' => '1', 'position' => 56, 'notnull' => 0, 'visible' => 0, 'css' => 'minwidth300', 'help' => '',),
+		'c2SeatID' => array('type' => 'varchar(255)', 'label' => 'c2SeatID', 'enabled' => '1', 'position' => 57, 'notnull' => 0, 'visible' => 0, 'css' => 'minwidth300', 'help' => '',),
+		'c2MessageID' => array('type' => 'varchar(255)', 'label' => 'c2MessageID', 'enabled' => '1', 'position' => 58, 'notnull' => 0, 'visible' => 0, 'css' => 'minwidth300', 'help' => '',),
+		'c3IncomingUniqueID' => array('type' => 'varchar(255)', 'label' => 'c3IncomingUniqueID', 'enabled' => '1', 'position' => 59, 'notnull' => 0, 'visible' => 0, 'css' => 'minwidth300', 'help' => '',),
+		'c3MessageID' => array('type' => 'varchar(255)', 'label' => 'c3MessageID', 'enabled' => '1', 'position' => 60, 'notnull' => 0, 'visible' => 0, 'css' => 'minwidth300', 'help' => '',),
+		'c3Timestamp' => array('type' => 'varchar(255)', 'label' => 'peppolFieldReceivedAt', 'enabled' => '1', 'position' => 61, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
+		'conversationID' => array('type' => 'varchar(255)', 'label' => 'conversationID', 'enabled' => '1', 'position' => 62, 'notnull' => 0, 'visible' => 0, 'css' => 'minwidth300', 'help' => '',),
+		'sbdhInstanceID' => array('type' => 'varchar(255)', 'label' => 'sbdhInstanceID', 'enabled' => '1', 'position' => 63, 'notnull' => 0, 'visible' => 0, 'css' => 'minwidth300', 'help' => '',),
+		'processScheme' => array('type' => 'varchar(255)', 'label' => 'peppolFieldProcessScheme', 'enabled' => '1', 'position' => 64, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
+		'processValue' => array('type' => 'varchar(255)', 'label' => 'peppolFieldProcess', 'enabled' => '1', 'position' => 65, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
+		'documentTypeScheme' => array('type' => 'varchar(255)', 'label' => 'peppolFieldDocumentTypeScheme', 'enabled' => '1', 'position' => 66, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
+		'documentTypeValue' => array('type' => 'varchar(255)', 'label' => 'peppolFieldDocumentType', 'enabled' => '1', 'position' => 67, 'notnull' => 0, 'visible' => -1, 'css' => 'minwidth300', 'help' => '',),
 		'tms' => array('type' => 'timestamp', 'label' => 'DateModification', 'enabled' => '1', 'position' => 503, 'notnull' => 0, 'visible' => -2,),
 		'fk_supplier' => array('type' => 'integer:Societe:societe/class/societe.class.php', 'label' => 'Supplier', 'enabled' => '1', 'position' => 504, 'alwayseditable' => 1, 'noteditable' => 0, 'notnull' => 0, 'visible' => 4, 'csslist' => 'tdoverflowmax150'),
 		'fk_invoice' => array('type' => 'integer:FactureFournisseur:fourn/class/fournisseur.facture.class.php', 'label' => 'Invoice', 'enabled' => '1', 'position' => 505, 'notnull' => 0, 'visible' => 4, 'css' => 'maxwidth500', 'csslist' => 'tdoverflowmax150',),
@@ -505,7 +505,7 @@ class Peppolimport extends \CommonObject
 		if (count($filter) > 0) {
 			foreach ($filter as $key => $value) {
 				// Only a plain column name (t.<column>); no raw SQL (customsql) any more
-				if (!preg_match('/^t\.[a-z0-9_]+$/i', (string) $key)) {
+				if (!preg_match('/^t\.[a-z0-9_]+$/iD', (string) $key)) {
 					continue;
 				}
 				$veld = substr((string) $key, 2);
@@ -513,7 +513,7 @@ class Peppolimport extends \CommonObject
 					$sqlwhere[] = $key . ' = ' . ((int) $value);
 				} elseif (isset($this->fields[$veld]['type']) && in_array($this->fields[$veld]['type'], array('date', 'datetime', 'timestamp'))) {
 					$sqlwhere[] = $key . ' = \'' . $this->db->idate($value) . '\'';
-				} elseif (preg_match('/^\d+(,\d+)*$/', (string) $value)) {
+				} elseif (preg_match('/^\d+(,\d+)*$/D', (string) $value)) {
 					$sqlwhere[] = $key . ' IN (' . $this->db->sanitize((string) $value) . ')';
 				} elseif (strpos((string) $value, '%') === false) {
 					$sqlwhere[] = $key . ' = \'' . $this->db->escape((string) $value) . '\'';
@@ -570,7 +570,48 @@ class Peppolimport extends \CommonObject
 	public function update(\User $user, $notrigger = false)
 	{
 		// Dolibarr expects 0 or 1, this class receives a bool
-		return $this->updateCommon($user, $notrigger ? 1 : 0);
+		$res = $this->updateCommon($user, $notrigger ? 1 : 0);
+		// Since 2.17.0: a document linked to a supplier (by hand, by recognition or by booking) teaches which supplier
+		// sends from this Peppol ID; the next document from it is recognised. A failure only goes to the log.
+		if ($res > 0 && (int) $this->fk_supplier > 0 && (string) $this->senderID !== '') {
+			peppolRememberSender($this->db, $user, (string) $this->senderID, (int) $this->fk_supplier);
+		}
+		return $res;
+	}
+
+	/**
+	 * Recognise the supplier of this document and fill it in, since 2.17.0. First by the Peppol ID of the sender (the
+	 * Peppol ID of a third party, or one linked on the page Peppol candidates), then by the data of the supplier in the
+	 * invoice (Peppol ID, VAT number, registration number). Only an unambiguous match counts; a supplier already filled
+	 * in is kept.
+	 *
+	 * @param	\User	$user	User
+	 * @return	int		Third party filled in, 0 when not recognised (or already filled in), <0 on error
+	 */
+	public function recognizeSupplier(\User $user)
+	{
+		if ((int) $this->fk_supplier > 0) {
+			return 0;
+		}
+		$socid = peppolSupplierForSender($this->db, (string) $this->senderID);
+		if ($socid < 0) {
+			return -1;
+		}
+		if ($socid === 0) {
+			$file = $this->fullFilename();
+			if ($file !== '' && dol_is_file($file)) {
+				dol_include_once('/peppolpeppyrus/class/peppolbooking.class.php');
+				$data = \PeppolBooking::parse((string) file_get_contents($file));
+				if ($data !== null) {
+					$socid = max(0, (new \PeppolBooking($this->db))->findSupplier($data['supplier']));
+				}
+			}
+		}
+		if ($socid <= 0) {
+			return 0;
+		}
+		$this->fk_supplier = $socid;
+		return $this->update($user, true) > 0 ? $socid : -2;
 	}
 
 	/**
@@ -1326,6 +1367,8 @@ class Peppolimport extends \CommonObject
 		if ($fp = fopen($completefilename, 'w')) {
 			fwrite($fp, $xml);
 			fclose($fp);
+			// Since 2.17.0: checksum of the XML as received
+			$this->sha1 = sha1((string) $xml);
 			$retupdate = $this->update($user);
 			if ($retupdate > 0) {
 				$ret = $this->indexFile($completefilename, 0);
