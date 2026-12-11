@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.17.1
+
+- **Opening an incoming document no longer downloads its PDF.** The card shows the PDF in the page (`<object>`), but `document.php` was called without `attachment=0`. Dolibarr then sends `Content-Disposition: attachment`, and the browser saved the PDF to the computer each time the card was opened. Now `attachment=0` is passed and the PDF is shown inline. The button "Download PDF" still downloads. Test `testCardEmbedsPdfInline`.
+
+**After updating:** flush memcached and restart PHP. The module does not need to be deactivated.
+
 ## 2.17.0
 
 Incoming documents: more of what Peppyrus sends is kept, and the supplier is recognised by its Peppol ID.

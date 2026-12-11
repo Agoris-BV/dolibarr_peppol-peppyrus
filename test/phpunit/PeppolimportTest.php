@@ -60,4 +60,17 @@ class PeppolimportTest extends TestCase
 
 		$this->assertSame(0, (new \custom\peppolpeppyrus\Peppolimport($this->database('')))->fetch(0, null, 'msg-1'), 'unknown message: not found');
 	}
+
+	/**
+	 * The PDF shown in the card of an incoming document is embedded with attachment=0.
+	 * Without it document.php forces a download each time the card is opened (fixed in 2.17.1).
+	 *
+	 * @return void
+	 */
+	public function testCardEmbedsPdfInline()
+	{
+		$card = (string) file_get_contents(dirname(__DIR__, 2) . '/peppolimport_card.php');
+		$this->assertSame(1, preg_match_all('/<object data=/', $card), 'one embedded PDF');
+		$this->assertMatchesRegularExpression('/\\$tmpout = DOL_URL_ROOT\.\'\/document\.php\?modulepart=peppolpeppyrus&amp;attachment=0&amp;/', $card);
+	}
 }

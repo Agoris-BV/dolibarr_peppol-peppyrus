@@ -540,7 +540,8 @@ if ($object->id > 0 && (empty($action) || ($action != 'edit' && $action != 'crea
 
 	print '<tr><td colspan="2">';
 
-	$tmpout = DOL_URL_ROOT.'/document.php?modulepart=peppolpeppyrus&amp;entity='.((int) $object->entity).'&amp;file='.urlencode(dol_sanitizeFileName($object->ref).'/'.dol_sanitizeFileName($object->peppolid) . ".pdf");
+	// attachment=0: show the PDF in the page. Without it document.php sends "Content-Disposition: attachment" and the browser downloads the PDF each time the card is opened (since 2.17.1)
+	$tmpout = DOL_URL_ROOT.'/document.php?modulepart=peppolpeppyrus&amp;attachment=0&amp;entity='.((int) $object->entity).'&amp;file='.urlencode(dol_sanitizeFileName($object->ref).'/'.dol_sanitizeFileName($object->peppolid) . ".pdf");
 	print "<object data=\"" .  $tmpout . "\" type=\"application/pdf\" style=\"min-width: 40vw; min-height: 80vh;\">\n";
 
 	// print '<textarea id="txtXml" rows="25" cols="80" readonly="readonly" style="border:none;">';
