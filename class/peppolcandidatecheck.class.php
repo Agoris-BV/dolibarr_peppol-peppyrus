@@ -319,7 +319,8 @@ class PeppolCandidateCheck
 	 *
 	 * @param	int		$candidateid	Candidate id
 	 * @param	User	$user			User
-	 * @return	int						>0 linked, 0 skipped (third party already has a Peppol ID), <0 error
+	 * @return	int						>0 linked (since 2.17.0 also as an extra Peppol ID of a third party that already has
+	 *									one), 0 skipped (it is already the Peppol ID of the third party), <0 error
 	 */
 	public function link($candidateid, $user)
 	{
@@ -333,8 +334,14 @@ class PeppolCandidateCheck
 		if ($soc->fetch((int) $cand->fk_soc) <= 0) {
 			return -1;
 		}
+		$this->lastLinkedId = '';
 		if (!empty($soc->array_options['options_peppol_id'])) {
-			return 0;
+			// Since 2.17.0: the third party already has a Peppol ID (used for sending). This one is linked as an extra
+			// Peppol ID of the same supplier: a document sent from it is recognised (peppolSupplierForSender()).
+			if (strtolower((string) $soc->array_options['options_peppol_id']) === strtolower((string) $cand->participant_id)) {
+				return 0;
+			}
+			return $this->setStatus($candidateid, self::STATUS_LINKED, $user);
 		}
 		$soc->array_options['options_peppol_id'] = $cand->participant_id;
 		$this->lastLinkedId = (string) $cand->participant_id;

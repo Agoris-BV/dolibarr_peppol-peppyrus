@@ -98,7 +98,7 @@ This module allows sending electronic invoices via the PEPPOL network using the 
 
 ## Peppol candidates
 
-Billing > Peppol > Peppol candidates lists customers and suppliers without a Peppol ID that a weekly scheduled job found in the Peppol directory by VAT number or registration number (never by name). Select the right ID and link it to the third party. Requires the module "Scheduled jobs" and the Dolibarr cron script on the server.
+Billing > Peppol > Peppol candidates lists customers and suppliers without a Peppol ID that a weekly scheduled job found in the Peppol directory by VAT number or registration number (never by name). Select the right ID and link it to the third party. A supplier can send from several Peppol IDs: link each of them. The first becomes the Peppol ID of the third party (used for sending); the others are remembered as extra Peppol IDs, so a document sent from them is recognised (since 2.17.0). Requires the module "Scheduled jobs" and the Dolibarr cron script on the server.
 
 ## Outgoing invoices
 
@@ -107,6 +107,8 @@ Billing > Peppol > Outgoing lists the sent customer invoices with their status a
 ## Incoming documents
 
 Billing > Peppol > Incoming documents shows by default what still has to be processed ("To process"); booked documents have status Success and rejected ones Canceled. The default filter is a setting.
+
+Since 2.17.0 the card of a document shows the invoice number, date, amount and the supplier as the invoice states them, and the envelope data of Peppyrus (scheme of sender and receiver, document type, process, time of receipt, SHA1 checksum of the XML). The supplier is recognised when the document is fetched: by the Peppol ID of the sender (the Peppol ID of a third party, or one linked on the page Peppol candidates), then by VAT and registration number in the invoice. When it is not recognised, choose it with the pencil: the Peppol ID of the sender is then remembered on the page Peppol candidates (status linked, "Sent a document from it"), and the next document from it is recognised. For documents fetched earlier, the button "Recognise supplier" on the card. Fields of the old access point that Peppyrus never fills (C2 and C3 message IDs, SBDH) are no longer shown.
 
 ## Reject or accept incoming invoices
 
@@ -148,7 +150,7 @@ A daily scheduled job ("Peppol: daily fetch of incoming documents from the acces
 
 Billing > Peppol > Incoming documents has a button "Book" for every document that is not booked yet (also on the card of the document). One click books the e-invoice (UBL, Peppol BIS Billing 3.0) as supplier invoice, without other modules:
 
-- The supplier is found by Peppol ID, VAT number or registration number (KvK); when it is not known it is created from the e-invoice (with the right to create third parties).
+- The supplier is the one on the document (recognised or chosen), else it is found by the Peppol ID of the sender, then by Peppol ID, VAT number or registration number (KvK) in the invoice; when it is not known it is created from the e-invoice (with the right to create third parties).
 - The invoice gets the invoice number, dates, lines (quantity, price, VAT rate) and the allowances and charges of the e-invoice, and a note with the IBAN.
 - It is validated when its total equals the total in the e-invoice and the user may validate supplier invoices; otherwise it stays a draft with the reason.
 - The PDF from the e-invoice and the XML are attached to the invoice; the document is linked to the invoice.

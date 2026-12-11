@@ -796,6 +796,9 @@ class Peppyrus extends PeppolAP
 					continue;
 				}
 				$resXml = $this->getSupplierInvoice($pi);
+				if ($resXml > 0) {
+					$this->recognizeSupplier($pi);
+				}
 				if ($resXml > 0 && $this->confirmSupplierInvoice($pi) > 0) {
 					$this->fetchStats['retried']++;
 				} else {
@@ -804,11 +807,12 @@ class Peppyrus extends PeppolAP
 				continue;
 			}
 
-			$pi->setValues([
+			// Since 2.17.0 also the schemes, document type, process and time of receipt from the message
+			$pi->setValues(array_merge(peppolImportEnvelopeFields($entry), [
 				"peppolid" => peppolSanitizeIdentifier($entry->id),
 				"senderID" => peppolSanitizeIdentifier($entry->sender ?? ''),
 				"receiverID" => peppolSanitizeIdentifier($entry->recipient ?? ''),
-			]);
+			]));
 			$res = $pi->create($user);
 			if ($res > 0) {
 				$res = $pi->validate($user);
@@ -822,6 +826,9 @@ class Peppyrus extends PeppolAP
 				}
 				$resXml = $this->getSupplierInvoice($pi);
 				$resPdf = $this->getSupplierInvoicePdf($pi);
+				if ($resXml > 0) {
+					$this->recognizeSupplier($pi);
+				}
 
 				// Confirm to AP in case of no errors
 				$resConfirm = 0;
@@ -966,6 +973,21 @@ class Peppyrus extends PeppolAP
 	}
 
 	/**
+	 * Recognise the supplier of a fetched document (since 2.17.0). Never stops the fetch: a failure only goes to the log.
+	 *
+	 * @param	Peppolimport	$pi		Incoming document, XML already saved
+	 * @return	void
+	 */
+	protected function recognizeSupplier(Peppolimport $pi)
+	{
+		global $user;
+
+		if (!is_object($user) || $pi->recognizeSupplier($user) < 0) {
+			dol_syslog('Peppyrus::recognizeSupplier document ' . ((int) $pi->id) . ' could not be checked: ' . $pi->error, LOG_WARNING);
+		}
+	}
+
+	/**
 	 * Get invoice $pi waiting into your peppol AP
 	 *
 	 * @param   Peppolimport  $pi  peppolimport object to import
@@ -1014,6 +1036,13 @@ class Peppyrus extends PeppolAP
 		if (!isset($json->fileContent)) {
 			setEventMessage($langs->trans('peppolGetInvoiceErrorNoContent'), 'errors');
 			return -4;
+		}
+
+		// Since 2.17.0: envelope data that is still empty (a document fetched by an earlier version) from the message
+		foreach (peppolImportEnvelopeFields($json) as $field => $value) {
+			if ((string) ($pi->$field ?? '') === '') {
+				$pi->$field = $value;
+			}
 		}
 
 		// Decode base64 content

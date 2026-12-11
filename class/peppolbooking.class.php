@@ -277,6 +277,31 @@ class PeppolBooking
 	}
 
 	/**
+	 * The supplier filled in on the incoming document (since 2.17.0), when it is an active third party of the entities
+	 * of this user
+	 *
+	 * @param	object	$pi		Peppolimport
+	 * @return	int		Third party, 0 when none, -1 on a database error
+	 */
+	public function supplierOfDocument($pi)
+	{
+		$socid = (int) ($pi->fk_supplier ?? 0);
+		if ($socid <= 0) {
+			return 0;
+		}
+		$sql = "SELECT s.rowid FROM " . MAIN_DB_PREFIX . "societe as s";
+		$sql .= " WHERE s.rowid = " . ((int) $socid) . " AND s.entity IN (" . getEntity('societe') . ") AND s.status = 1 LIMIT 1";
+		$resql = $this->db->query($sql);
+		if (!$resql) {
+			$this->error = $this->db->lasterror();
+			return -1;
+		}
+		$found = (bool) $this->db->fetch_object($resql);
+		$this->db->free($resql);
+		return $found ? $socid : 0;
+	}
+
+	/**
 	 * Create the supplier from the data of the XML
 	 *
 	 * @param	array<string,string>	$supplier	Supplier data of parse()
@@ -373,8 +398,15 @@ class PeppolBooking
 			return -7;
 		}
 
-		// Supplier
-		$socid = $this->findSupplier($data['supplier']);
+		// Supplier. Since 2.17.0 first the supplier on the document (recognised or chosen by hand), then the one that
+		// sends from this Peppol ID, then the data of the supplier in the invoice.
+		$socid = $this->supplierOfDocument($pi);
+		if ($socid === 0) {
+			$socid = peppolSupplierForSender($this->db, (string) ($pi->senderID ?? ''));
+		}
+		if ($socid === 0) {
+			$socid = $this->findSupplier($data['supplier']);
+		}
 		if ($socid < 0) {
 			$this->error = $this->error !== '' ? $this->error : $langs->trans('peppolBookSeveralSuppliers');
 			return -8;

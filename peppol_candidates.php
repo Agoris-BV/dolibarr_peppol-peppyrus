@@ -77,7 +77,7 @@ if (!in_array($search_status, array('new', 'linked', 'ignored', 'all'))) {
 }
 $search_since = GETPOST('search_since', 'alpha');
 $since = 0;
-if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $search_since, $reg) && checkdate((int) $reg[2], (int) $reg[3], (int) $reg[1])) {
+if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $search_since, $reg) && checkdate((int) $reg[2], (int) $reg[3], (int) $reg[1])) {
 	$since = dol_mktime(0, 0, 0, (int) $reg[2], (int) $reg[3], (int) $reg[1]);
 } else {
 	$search_since = '';
@@ -168,12 +168,10 @@ if (in_array($action, array('link', 'ignore', 'restore')) && is_array($toselect)
 	}
 	foreach ($allowed as $candidateid => $socid) {
 		if ($action == 'link') {
-			if (isset($linkedsoc[$socid])) {
-				$nbskip++; // one Peppol ID per third party
-				continue;
-			}
+			// Since 2.17.0 also a second Peppol ID of the same third party: the first becomes its Peppol ID, the others
+			// are linked as extra Peppol IDs from which it may send (link() decides)
 			$r = $check->link($candidateid, $user);
-			if ($r > 0) {
+			if ($r > 0 && $check->lastLinkedId !== '') {
 				$linkedsoc[$socid] = $check->lastLinkedId;
 			}
 		} else {
@@ -405,7 +403,10 @@ foreach ($rows as $row) {
 	print '</td>';
 
 	print '<td>';
-	if (!empty($row->matched_field)) {
+	if ($row->matched_field == 'inbox') {
+		// Since 2.17.0: a Peppol ID from which this supplier sent a document that was linked to it
+		print '<span class="badge badge-status4">' . $langs->trans('peppolMatchedInbox') . '</span>';
+	} elseif (!empty($row->matched_field)) {
 		$fieldlabel = ($row->matched_field == 'tva_intra') ? $langs->trans('VATIntra') : $langs->transcountry(str_replace('idprof', 'ProfId', $row->matched_field), (string) $row->country_code);
 		print '<span class="badge badge-status4">' . $langs->trans('peppolMatchesField', dol_escape_htmltag($fieldlabel)) . '</span>';
 	}

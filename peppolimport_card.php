@@ -259,6 +259,23 @@ if (empty($reshook)) {
 		$action = '';
 	}
 
+	// Since 2.17.0: recognise the supplier of a document fetched earlier (by its Peppol ID or the data in the invoice)
+	if ($action == 'recognize' && $permissiontoadd && $object->id > 0) {
+		if (!peppolCheckToken()) {
+			accessforbidden($langs->trans('ErrorBadValueForParameter', 'token'));
+		}
+		$res = $object->recognizeSupplier($user);
+		if ($res > 0) {
+			setEventMessages($langs->trans('peppolSupplierRecognised'), null, 'mesgs');
+		} elseif ($res === 0) {
+			setEventMessages($langs->trans('peppolSupplierNotRecognised'), null, 'warnings');
+		} else {
+			setEventMessages($langs->trans('peppolSupplierRecogniseError'), null, 'errors');
+		}
+		$object->fetch($object->id);
+		$action = '';
+	}
+
 	if ($action == 'analyze' && $permissiontoadd) {
 		if (!peppolCheckToken()) {
 			accessforbidden($langs->trans('ErrorBadValueForParameter', 'token'));
@@ -490,6 +507,27 @@ if ($object->id > 0 && (empty($action) || ($action != 'edit' && $action != 'crea
 	//unset($object->fields['fk_soc']);					// Hide field already shown in banner
 	include DOL_DOCUMENT_ROOT . '/core/tpl/commonfields_view.tpl.php';
 
+	// Since 2.17.0: what the invoice itself says, read from the XML
+	$xmlFile = $object->fullFilename();
+	if ($xmlFile !== '' && dol_is_file($xmlFile)) {
+		dol_include_once('/peppolpeppyrus/class/peppolbooking.class.php');
+		$invoiceData = PeppolBooking::parse((string) file_get_contents($xmlFile));
+		if ($invoiceData !== null) {
+			print '<tr><td>' . $langs->trans($invoiceData['credit'] ? 'peppolInvoiceCreditNoteNumber' : 'peppolInvoiceNumber') . '</td><td>' . dol_escape_htmltag((string) $invoiceData['number']) . '</td></tr>';
+			print '<tr><td>' . $langs->trans('peppolInvoiceDate') . '</td><td>' . ($invoiceData['date'] !== null ? dol_print_date((int) $invoiceData['date'], 'day') : '') . '</td></tr>';
+			print '<tr><td>' . $langs->trans('peppolInvoiceTotal') . '</td><td>' . ($invoiceData['total_ttc'] !== null ? price((float) $invoiceData['total_ttc'], 0, $langs, 1, -1, -1, (string) $invoiceData['currency']) : '') . '</td></tr>';
+			$sup = $invoiceData['supplier'];
+			$supText = dol_escape_htmltag((string) $sup['name']);
+			$supIds = array();
+			foreach (array('vat' => 'VATIntra', 'kvk' => 'peppolInvoiceKvk', 'peppolid' => 'peppolInvoicePeppolId') as $k => $label) {
+				if ((string) $sup[$k] !== '') {
+					$supIds[] = $langs->trans($label) . ' ' . dol_escape_htmltag((string) $sup[$k]);
+				}
+			}
+			print '<tr><td>' . $langs->trans('peppolInvoiceSupplier') . '</td><td>' . $supText . (count($supIds) ? '<br><span class="opacitymedium">' . implode(' &middot; ', $supIds) . '</span>' : '') . '</td></tr>';
+		}
+	}
+
 	// Answer to the supplier (since 2.13.0)
 	if (!empty($object->response_code) && isset(peppolResponseCodes()[(string) $object->response_code])) {
 		print '<tr><td>' . $langs->trans('peppolResponseToSupplier') . '</td><td>' . $langs->trans(peppolResponseCodes()[(string) $object->response_code]);
@@ -588,6 +626,11 @@ if ($object->id > 0 && (empty($action) || ($action != 'edit' && $action != 'crea
 			$bookingUrl = peppolBookingUrl($object, $user);
 			if ($bookingUrl !== '') {
 				print dolGetButtonAction($langs->trans('peppolBookInvoiceHelp'), $langs->trans('peppolBookInvoice'), 'default', $bookingUrl);
+			}
+
+			// Since 2.17.0: recognise the supplier, when none is filled in yet
+			if ($permissiontoadd && empty($object->fk_supplier) && empty($object->fk_invoice)) {
+				print dolGetButtonAction($langs->trans('peppolRecogniseSupplierHelp'), $langs->trans('peppolRecogniseSupplier'), 'default', $_SERVER['PHP_SELF'] . '?id=' . ((int) $object->id) . '&action=recognize&token=' . newToken());
 			}
 
 			// Reject with a reason (since 2.13.0)
